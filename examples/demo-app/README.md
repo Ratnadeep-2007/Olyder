@@ -8,8 +8,10 @@ checkout, run:
 python examples/demo-app/replay_regression.py
 ```
 
-The replay copies the checked-in spec, implementation, and tests into a
-temporary directory. It disables the discount in the copy and expects
+The replay copies the implementation and tests into a temporary directory and
+binds the copied spec to the interpreter that started the replay. On Ubuntu,
+you can use `python3 examples/demo-app/replay_regression.py` if that interpreter
+has Olyder installed. The replay disables the discount in the copy and expects
 `test_discount` to fail because it receives 100 instead of 75. Then it
 restores the calculation and verifies that all three tests pass with the same
 spec SHA-256. The HTML and JSON evidence is saved under
@@ -17,7 +19,9 @@ spec SHA-256. The HTML and JSON evidence is saved under
 `.olyder/pricing-proof/discount-fixed/`. Use `--output path/to/reports`
 to save the evidence elsewhere.
 
-To verify the example directly, change to this directory and run:
+To verify the spec directly, activate the virtual environment with Olyder
+installed so the spec's `python` command is available. Then change to this
+directory and run:
 
 ```bash
 olyder plan

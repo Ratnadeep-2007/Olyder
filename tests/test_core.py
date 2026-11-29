@@ -55,7 +55,14 @@ def test_execution_requires_opt_in(tmp_path):
 
 def test_command_failure(tmp_path):
     spec = spec_at(tmp_path, [{"id":"bad","type":"command","argv":[sys.executable,"-c","raise RuntimeError('oops')"]}])
-    assert verify_once(spec, allow_exec=True)["status"] == "failed"
+    report = verify_once(spec, allow_exec=True)
+    assert report["status"] == "failed"
+    assert report["metrics"]["execution_coverage_percent"] == 100.0
+    paths = save_report(report, tmp_path)
+    for name in ("markdown", "html"):
+        rendered = Path(paths[name]).read_text(encoding="utf-8")
+        assert "Checks selected: 1 of 1 (0 passed, 1 failed, 0 blocked)" in rendered
+        assert "A command may exit before its assertions run." in rendered
 
 
 def test_budget_fails_closed():
@@ -107,10 +114,17 @@ def test_blocked_sources_without_network(tmp_path):
 
 def test_report_escapes_html(tmp_path):
     payload = {"goal": "<script>alert(1)</script>", "status":"failed", "checks":[{"id":"x","status":"fail","type":"file","duration_ms":1,"details":"<img src=x>"}], "spec_sha256":"abc", "attempts":1, "sources":[], "budget":{"spent":0}}
+    payload["metrics"] = None
+    payload["requirement_coverage"] = {
+        "<em>desktop</em>": {"mandatory": True, "satisfied": False, "check_ids": []},
+    }
     paths = save_report(payload, tmp_path)
     html = Path(paths["html"]).read_text()
     assert "&lt;script&gt;" in html and "&lt;img" in html
     assert "<script>alert" not in html
+    assert "&lt;em&gt;desktop&lt;/em&gt;" in html
+    markdown = Path(paths["markdown"]).read_text(encoding="utf-8")
+    assert "&lt;em&gt;desktop&lt;/em&gt;: No checks linked" in markdown
 
 
 def test_mcp_does_not_execute_shell(tmp_path):
