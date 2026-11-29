@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,11 +10,9 @@ import tempfile
 
 
 def verify_case(project: Path, output: Path, expected_status: str, exit_code: int) -> dict:
-    env = os.environ.copy()
-    env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env.get("PATH", os.defpath)])
     outcome = subprocess.run(
         [sys.executable, "-m", "olyder", "verify", "--allow-exec", "--output", str(output)],
-        cwd=project, env=env, capture_output=True, text=True, timeout=45,
+        cwd=project, capture_output=True, text=True, timeout=45,
     )
     if outcome.returncode != exit_code:
         raise SystemExit(f"Expected {expected_status} (exit {exit_code}).\n"
@@ -38,8 +35,13 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory(prefix="olyder-cart-") as temporary:
         project = Path(temporary)
-        for name in ("olyder.json", "pricing.py", "test_pricing.py"):
+        for name in ("pricing.py", "test_pricing.py"):
             shutil.copyfile(example / name, project / name)
+        spec = json.loads((example / "olyder.json").read_text(encoding="utf-8"))
+        pricing_check = next(check for check in spec["checks"] if check["id"] == "pricing-cases")
+        # Use the already-selected interpreter even if the OS has no bare "python".
+        pricing_check["argv"][0] = sys.executable
+        (project / "olyder.json").write_text(json.dumps(spec) + "\n", encoding="utf-8")
         implementation = project / "pricing.py"
         original = implementation.read_text(encoding="utf-8")
         discount = "(1 - discount_percent / 100)"
