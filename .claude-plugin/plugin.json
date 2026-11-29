@@ -1,0 +1,7 @@
+{
+  "name": "olyder",
+  "description": "Verify changes against agreed acceptance criteria and read Olyder's evidence reports.",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/Ratnadeep-2007/Olyder"
+}

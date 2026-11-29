@@ -71,3 +71,8 @@ def test_blocked_check_counts_as_selected_only(tmp_path, monkeypatch, capsys):
     assert report["full_suite_executed"] is False
     assert report["metrics"]["executed_checks"] == 1
     assert report["metrics"]["blocked_checks"] == 1
+    for name in ("markdown", "html"):
+        rendered = Path(summary["paths"][name]).read_text(encoding="utf-8")
+        assert "Checks selected: 2 of 2 (1 passed, 0 failed, 1 blocked)" in rendered
+        assert "Mandatory requirements with passing evidence: 1 of 2" in rendered
+        assert "unit: Passing evidence is incomplete" in rendered

@@ -15,6 +15,11 @@ request.
 [Install the skill](#install-the-olyder-skill) · [Run it on a pull request](#run-it-on-a-pull-request)
 · [Use it with an AI assistant](docs/AI_ASSISTANTS.md)
 
+[![35-second cart replay: a broken discount fails the existing test, then passes after the fix under the same acceptance spec](docs/assets/cart-replay.gif)](#see-a-real-test-catch-a-regression)
+
+See how a Windows pilot separated a passing build from requirements that
+still needed evidence. [ClipVault case study](docs/CLIPVAULT_CASE_STUDY.md)
+
 ## Quick start
 
 Activate a Python 3.11+ virtual environment and install the
@@ -36,6 +41,8 @@ with `source .venv/bin/activate` on macOS or Linux, or
 `.\.venv\Scripts\Activate.ps1` in PowerShell.
 In PowerShell you can also use `.\.venv\Scripts\python.exe` in place of
 `python` in the commands above.
+On Ubuntu without a `python` command, use `python3 -m venv .venv` before
+activating the environment.
 
 ## See a real test catch a regression
 
@@ -58,6 +65,8 @@ The replay uses a temporary copy and makes zero model calls. Compare
 `report.html` in `.olyder/pricing-proof/discount-regression/` and
 `.olyder/pricing-proof/discount-fixed/`. Both reports record the same spec
 hash, so you can see that the requirements held steady while the code changed.
+You can also launch the replay with `python3` when that interpreter has Olyder
+installed.
 
 ## Verify your repository
 
@@ -93,6 +102,9 @@ To keep both reports, give each run a separate output directory, such as
 
 The report directory also contains `report.md` for reviews and `report.json`
 for tools.
+Reports from this checkout put check outcomes and unresolved mandatory
+requirements near the top. Execution coverage is the share of declared checks
+reported as passed or failed. A command may exit before its assertions run.
 
 ### Use a test you already run
 
@@ -148,6 +160,19 @@ With an `olyder.json` in the project, try this prompt in your editor.
 For tool integrations, see the [Python SDK and MCP guide](docs/UNIVERSAL_GUIDE.md)
 and the [optional ACP bridge](docs/ACP_BRIDGE.md). The integration guide also
 covers optional model review and bounded repair attempts.
+
+### Claude Code plugin preview
+
+With the Olyder CLI installed, load the skill from this checkout using
+`claude --plugin-dir .` and invoke `/olyder:olyder` in Claude Code. The
+checkout also defines a local marketplace:
+
+```sh
+claude plugin marketplace add ./
+claude plugin install olyder@olyder-marketplace
+```
+
+[Claude Code plugin guide](https://code.claude.com/docs/en/plugins/create-marketplace)
 
 ## Trust and validation
 
