@@ -2,10 +2,10 @@
 
 ## Release status
 
-**Olyder `0.5.0b1` is published.** Install the first public beta with
-`python -m pip install "olyder==0.5.0b1"`.
+**Olyder `0.5.0b2` is published.** Install it with
+`python -m pip install "olyder==0.5.0b2"`.
 The CLI, Python module, and normalized PyPI name are all `olyder`.
-[PyPI release](https://pypi.org/project/olyder/0.5.0b1/) · [GitHub prerelease](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.0b1)
+[PyPI release](https://pypi.org/project/Olyder/0.5.0b2/) · [GitHub prerelease](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.0b2)
 
 The procedures below record the first release and describe the maintainer
 checks for future builds. Merging a pull request and publishing a release are
@@ -104,7 +104,7 @@ https://pypi.org/project/olyder/
 In a fresh clean interpreter, run:
 
 ```powershell
-python -m pip install "olyder==0.5.0b1"
+python -m pip install "olyder==0.5.0b2"
 python -m olyder --version
 python -m olyder setup --global
 python -m olyder doctor
@@ -131,7 +131,7 @@ PyPI published files and version numbers are immutable. If publication
 fails before upload, fix the issue and cut a **new tag/version** only if
 the original version has been uploaded; if nothing was published, rerunning
 the same release workflow may be possible after resolving configuration.
-For a bad published beta, release a fixed `0.5.0b2` or later version,
+For a bad published beta, release a fix under a new version,
 explain the issue, and yank the bad version in PyPI if appropriate. Do not
 silently overwrite previously published distributions.
 

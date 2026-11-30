@@ -1,0 +1,11 @@
+The total should be $75. The checkout returned $100.
+
+I broke the discount calculation on purpose to show how Olyder works. The existing unit test caught the regression. Olyder put that failing check in a report so I could see exactly what the change still needed to satisfy.
+
+Then I restored the calculation and ran it again. All three pricing tests passed against the same acceptance spec. Both runs used zero model calls.
+
+That’s the workflow I want after a coding agent says it’s finished. Define the behavior I expect, run the checks I already trust, and give the reviewer the evidence.
+
+I’m looking for five developers to try the Olyder beta on one real PR. If you take it for a spin, tell me where setup or the report got in your way.
+
+https://github.com/Ratnadeep-2007/Olyder#quick-start

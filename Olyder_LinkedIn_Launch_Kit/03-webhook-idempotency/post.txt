@@ -1,0 +1,11 @@
+The same paid-order event arrived twice. The sample ledger recorded it twice.
+
+I set up a tiny Python fixture to check that replaying the same event ID leaves one ledger entry.
+
+The test called the handler twice with the same ID. The first verification got two entries and failed. After I changed the sample handler to ignore a previously recorded ID, the same test passed. Olyder ran the check locally both times with zero model calls.
+
+I like this example because the requirement fits in one sentence. A reviewer can read the test, see the difference, and tell what the result covers.
+
+If you use a coding agent on backend PRs, try Olyder with one retry or edge-case test you already have. I’d like to know what the report helped you decide.
+
+https://github.com/Ratnadeep-2007/Olyder#quick-start

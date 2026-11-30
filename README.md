@@ -13,6 +13,11 @@ send failing checks back to a configured builder.
 [![PyPI](https://img.shields.io/pypi/v/olyder?include_prereleases)](https://pypi.org/project/olyder/)
 [Quick start](#quick-start) · [Verify your repository](#verify-your-repository) · [Antigravity skill](docs/ANTIGRAVITY.md) · [GitHub Actions](docs/GITHUB_ACTIONS.md) · [Contribute](CONTRIBUTING.md)
 
+[![35-second cart replay: a broken discount fails the existing test, then passes after the fix under the same acceptance spec](docs/assets/cart-replay.gif)](#see-a-real-test-catch-a-regression)
+
+See how a Windows pilot separated a passing build from other requirements
+that still needed evidence. [ClipVault case study](docs/CLIPVAULT_CASE_STUDY.md)
+
 ## Quick start
 
 Install the [PyPI beta](https://pypi.org/project/olyder/) with Python
@@ -45,6 +50,8 @@ The replay runs both cases in a temporary copy. Open `report.html` in
 `.olyder/pricing-proof/discount-fixed/` to compare the verdicts and spec hashes.
 The replay works offline and makes zero model calls. For an offline smoke
 test using only the installed CLI, run `python -m olyder demo`.
+On Ubuntu without a `python` command, use the `python3` interpreter where
+you installed Olyder to launch the replay.
 
 ## Verify your repository
 
@@ -86,8 +93,11 @@ or configuration errors. The JSON verdict differentiates failed and blocked chec
 A configuration error leaves earlier reports in place. Use the exit code and
 the report paths from the current command when collecting evidence. In CI, use
 a fresh `--output` directory per run and archive reports for exits `0` or `1`.
-Reports show selected checks and actual execution coverage. If you run
-from another directory with `--spec`, the default report directory is relative
+This checkout's HTML and Markdown reports show check outcomes and how many requirements have
+passing evidence, including mandatory requirements. The execution coverage metric
+is the percentage of declared checks recorded as passed or failed. A command may
+exit before it runs its assertions. Read the check details when diagnosing a failure.
+If you run from another directory with `--spec`, the default report directory is relative
 to the directory where you launched Olyder. Use `--output` to select it explicitly.
 
 ## Choose how to use Olyder
@@ -96,7 +106,7 @@ to the directory where you launched Olyder. Use `--output` to select it explicit
 | --- | --- |
 | Add local or CI verification | `olyder verify` and a checked-in `olyder.json`. Use the [GitHub Actions starter](docs/GITHUB_ACTIONS.md) for pull requests |
 | Give an editor the Olyder skill | `python -m olyder setup` with [`antigravity`](docs/ANTIGRAVITY.md), [`codex`](docs/UNIVERSAL_GUIDE.md#use-olyder-in-codex), `opencode`, or `claude`. Add `--global` for all projects |
-| Coordinate an existing coding agent | Use a [detached task](docs/COORDINATION.md) to submit, verify, and approve a specific revision |
+| Coordinate an existing coding agent | In a source build with `olyder task`, use a [detached task](docs/COORDINATION.md) to submit, verify, and approve a specific revision |
 | Integrate a tool or application | Python [SDK](docs/UNIVERSAL_GUIDE.md) or read-only-by-default stdio `olyder mcp` |
 | Connect a compatible ACP editor | Optional [ACP v1 bridge](docs/ACP_BRIDGE.md) via `olyder[acp]` |
 | Review evidence with another model | `olyder verify --ai` with a configured OpenAI-compatible endpoint |
@@ -108,7 +118,24 @@ See the [integration guide](docs/UNIVERSAL_GUIDE.md) for configuration, executio
 permissions, resuming runs, and reports. The [scenario examples](docs/EXAMPLES.md)
 cover browser, staging, and data workflows.
 
+### Claude Code plugin preview
+
+With Olyder installed, load the skill directly from this checkout using
+`claude --plugin-dir .`. Invoke it in Claude Code with `/olyder:olyder`.
+The checkout also defines an Olyder-hosted marketplace. To install from
+the local checkout, run:
+
+```sh
+claude plugin marketplace add ./
+claude plugin install olyder@olyder-marketplace
+```
+
+[Claude Code plugin guide](https://code.claude.com/docs/en/plugins/create-marketplace)
+
 ## Trust and validation
+
+[Reproduce the offline evaluation](evaluations/README.md) to see what the
+verifier approved and which held-out checks it missed.
 
 - A successful verdict covers the declared checks in the recorded environment.
   Optional model feedback gets a fresh request with requirements and bounded

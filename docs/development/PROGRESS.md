@@ -341,6 +341,87 @@ provider and an available isolated runner. The local Docker daemon was
 unavailable, so no live trials were run.
 [Evaluation guide](../../evaluations/README.md)
 
+## Iteration 12 — ClipVault follow-up and beta pilot
+
+On 2026-11-29, the ClipVault evaluation identified a report that showed full
+execution coverage even though Windows policy prevented a command from running
+its tests. OpenCode and Antigravity confirmed that current reports treated a
+nonzero exit from a started wrapper as a failed check. The HTML and Markdown
+reports now surface check outcomes, mandatory requirements with passing
+evidence, and unresolved requirement IDs. The detailed metrics explain that
+an exit alone cannot establish whether assertions ran. The existing JSON
+contract and verification gate retain their behavior. Structured diagnosis of
+environment failures inside wrappers remains open.
+
+The final targeted Windows run passed 56 tests with one symlink case deselected.
+An earlier broad Windows run had 399 passes, eight skips, two symlink setup
+failures from missing Windows privileges, and two process timing failures.
+The timing failures reproduced on the unmodified baseline in the sandbox and
+both passed on the updated checkout outside it. The two Windows symlink
+fixtures still lacked the required privilege. Antigravity independently
+reported 65 passing WSL tests in its review and found no code blockers.
+A sample with all selected checks passing and one unmapped mandatory
+requirement returned `needs_review` with zero model calls. The cart demo
+replayed the discount failure and fix under the same specification hash
+with zero model calls in both runs.
+
+Start adoption with a reviewed case study and five invited developers. Track
+first meaningful reports, repeat PR use, and reviewer use. The local report
+fix is newer than the PyPI beta. Align the reusable workflow with the version
+being promoted before advertising the updated report in CI.
+[Beta launch plan](BETA_LAUNCH.md)
+
+## Iteration 13 — Beta onboarding and reproducible proof
+
+The release review found five active references to the first beta and a
+cart replay that expected a `python` command. The workflow, starter, issue
+template, and install guides now reference `0.5.0b2`. The replay binds its
+temporary spec to its own Python interpreter before the two runs. It failed
+before the fix on WSL Ubuntu with only `python3` and replayed the expected
+failure and pass after the fix. The README GIF uses the actual verdicts and
+test output from a subsequent Windows replay.
+
+The repository and packaged skills share the new workflow, worked example,
+exit code table, and blocked-check guidance. The worked example exercised
+the documented CLI exits and report retrieval. The Claude Code manifests use
+the existing skill directory and the repository root as a local marketplace
+source. Their JSON and paths were checked locally. Claude Code was unavailable
+on Windows and WSL, so marketplace installation remains unverified.
+[Claude Code marketplace reference](https://code.claude.com/docs/en/plugins/marketplace-reference)
+
+The final focused Windows suite passed 21 tests with one skip, and Antigravity
+reported 74 passing WSL tests in its review. A fresh run of the
+public offline evaluation produced 10 of 15 completed trials and 33 of 48
+passing held-out assertions in each arm. Both arms had five false completion
+signals. The evaluation guide records the results. The separate 10/10 study
+mentioned in the review could not be identified from the files available for
+this change. Use a reviewed, publishable bundle to add that result.
+
+## Iteration 14 — ClipVault case study and first-PR pilot
+
+Antigravity researched the rollout and then reviewed the isolated launch
+worktree. An invited five-person pilot comes first. The public follow-up
+depends on clean onboarding and evidence of repeat use. A separate registry
+submission depends on a clean MCP client install and verification of the
+published package. [Show HN guidelines](https://news.ycombinator.com/showhn.html) ·
+[MCP Registry publishing guide](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx)
+
+The shareable ClipVault case study omits raw diagnostics, machine paths, and
+run IDs. Its file-only example returned `needs_review` with one passing check,
+one unresolved mandatory requirement, and zero model calls. The pilot plan
+starts with one existing test tied to one requirement. It records first
+report completion, second-PR use, and teammate use separately.
+[Case study](../CLIPVAULT_CASE_STUDY.md) · [Pilot plan](BETA_LAUNCH.md)
+
+Draft PR #18 targets the onboarding branch in PR #13. The launch worktree
+passed 382 WSL tests with four skips. The remaining benchmark passed using
+native Windows Git after WSL could not archive its pinned commit from the
+linked worktree. Antigravity reported 75 passing targeted WSL tests. Local
+commit `7021a3d` and GitHub commit `fd3ff43` have identical file trees.
+GitHub CI completed successfully for the draft.
+[Draft launch PR](https://github.com/Ratnadeep-2007/Olyder/pull/18) ·
+[CI run](https://github.com/Ratnadeep-2007/Olyder/actions/runs/46257915628)
+
 ## Continuation checkpoint
 
 1. Extend the transport layer with operator-approved reassignment of an existing

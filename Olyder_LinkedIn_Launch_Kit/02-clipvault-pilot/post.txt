@@ -1,0 +1,13 @@
+The ClipVault build passed. Its lifecycle test couldn’t run.
+
+I ran an early version of Olyder on ClipVault, a Windows clipboard utility. The GUI build passed. The lifecycle check was marked failed, and its output showed that Windows policy had stopped the test executable before it could run.
+
+In a separate, earlier run, both commands passed and the overall verdict still needed review.
+
+Both runs made me ask what evidence we actually had for the change.
+
+That pilot is why I’ve been working on making Olyder’s reports easier to read. The verification used zero model calls.
+
+What’s one thing you wish your current PR checks made easier to tell?
+
+https://github.com/Ratnadeep-2007/Olyder#quick-start

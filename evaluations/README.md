@@ -78,6 +78,22 @@ loaded only at scoring. Submitted code receives individual JSON inputs in a
 separate environment without receiving the expected outputs or the oracle file.
 The Docker verifier uses the same preregistered local image for both groups.
 
+## Recorded offline run
+
+On 29 November 2026, the public fixture set ran 15 pairs across five tasks on
+Windows with Python 3.11.15. Both arms received the same scripted candidates.
+
+| Outcome | A · public tests | B · Olyder |
+| --- | ---: | ---: |
+| Completed trials | 10 / 15 | 10 / 15 |
+| Held-out assertions passed | 33 / 48 | 33 / 48 |
+| False completion signals | 5 | 5 |
+| Evaluator errors | 0 | 0 |
+
+This run used zero model calls. It verifies that the harness records missed
+requirements and false completion signals. Both arms obtained the same
+results. Use the reproduction commands above to generate the per-trial JSON.
+
 ## Interpret the results
 
 - Completion requires all holdout checks and compliance with observed limits.
