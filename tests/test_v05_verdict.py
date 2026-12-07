@@ -4,6 +4,7 @@ import time
 import pytest
 from olyder.config import load_spec
 from olyder.engine import verify_once
+from olyder.report import save_report
 
 
 def fixture(tmp_path, **extra):
@@ -18,6 +19,10 @@ def fixture(tmp_path, **extra):
 def test_subset_never_claims_acceptance(tmp_path):
     result = verify_once(fixture(tmp_path), only={'ok'})
     assert result['status'] != 'passed'
+    save_report(result, tmp_path)
+    assert "Checks selected: 1 of 2 (1 passed, 0 failed, 0 blocked)" in (
+        tmp_path / "report.md"
+    ).read_text(encoding="utf-8")
 
 
 def test_expired_requested_critic_is_unresolved(tmp_path):
@@ -35,6 +40,17 @@ def test_unmapped_requirement(tmp_path, mandatory):
     (tmp_path / 'absent').touch()
     result = verify_once(spec)
     assert result['status'] == ('needs_review' if mandatory else 'passed')
+    save_report(result, tmp_path)
+    for name in ("report.md", "report.html"):
+        rendered = (tmp_path / name).read_text(encoding="utf-8")
+        assert "Checks selected: 2 of 2 (2 passed, 0 failed, 0 blocked)" in rendered
+        assert "Requirements with passing evidence: 0 of 1" in rendered
+        if mandatory:
+            assert "Mandatory requirements with passing evidence: 0 of 1" in rendered
+            assert "r1: No checks linked" in rendered
+        else:
+            assert "Mandatory requirements with passing evidence" not in rendered
+            assert "r1: No checks linked" not in rendered
 
 @pytest.mark.parametrize('invalid', [0, 3, True, '2', None])
 def test_reject_unknown_schema(tmp_path, invalid):

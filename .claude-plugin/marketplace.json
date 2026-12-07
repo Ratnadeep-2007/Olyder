@@ -1,0 +1,11 @@
+{
+  "name": "olyder-marketplace",
+  "owner": {"name": "Ratnadeep-2007"},
+  "plugins": [
+    {
+      "name": "olyder",
+      "source": "./",
+      "description": "Olyder's acceptance verification skill for Claude Code."
+    }
+  ]
+}
