@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Olyder version and operating system
-      placeholder: Olyder 0.5.0b2 on Ubuntu, Python 3.13
+      placeholder: Olyder 0.5.0 on Ubuntu, Python 3.13
     validations:
       required: true
   - type: textarea
