@@ -170,6 +170,8 @@ def load_spec(path: str | Path) -> Spec:
             raise ConfigError('Invalid pricing snapshot') from exc
     from .contracts import validate_requirements
     validate_requirements(obj, ids)
+    from .profiles import validate_profiles
+    validate_profiles(obj)
     return Spec(file, file.parent, obj, hashlib.sha256(content).hexdigest())
 
 

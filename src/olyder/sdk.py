@@ -23,7 +23,7 @@ from .config import Spec, load_spec
 from .control import Cancelled, ResourceLimit, RunControl, activate, current
 from .engine import _independent_review, plan, verify_once
 from .execution import ExecutionError, managed_run
-from .impact import select_checks
+from .profiles import select_profile_checks
 from .models import ModelError
 from .policy import RunPolicy, progress
 from .privacy import redact, redact_values
@@ -55,7 +55,7 @@ def _digest(path):
 
 def _checker_digest():
     digest=hashlib.sha256()
-    for name in ('sdk.py','checks.py','contracts.py','engine.py','workspace.py','execution.py','coordination.py','policy.py'):
+    for name in ('sdk.py','checks.py','contracts.py','engine.py','workspace.py','execution.py','coordination.py','policy.py','config.py','impact.py','profiles.py'):
         digest.update(name.encode());digest.update(Path(__file__).with_name(name).read_bytes())
     return digest.hexdigest()
 
@@ -292,7 +292,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     changed={n for n in proposed_tree.keys()|previous_tree.keys() if proposed_tree.get(n)!=previous_tree.get(n)}
                     selected=None; selection_reason='full_suite_default'
                     if spec.raw.get('incremental') is True and number>1 and not request_critic:
-                        selected,selection_reason=select_checks(spec.checks,changed,
+                        selected,selection_reason=select_profile_checks(spec,changed,
                             {c['id'] for c in previous.values() if c['status']!='pass'})
                     selections.append({'attempt':number,'selected':sorted(selected) if selected is not None else [c['id'] for c in spec.checks],
                                        'reason':selection_reason,'changed_files':sorted(changed)})

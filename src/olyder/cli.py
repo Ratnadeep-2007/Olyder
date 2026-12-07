@@ -52,6 +52,10 @@ def parser() -> argparse.ArgumentParser:
     init = sub.add_parser("init", help="Generate a starter acceptance specification")
     init.add_argument("directory", nargs="?", default=".")
     init.add_argument("--force", action="store_true")
+    profile_plan = sub.add_parser("profile-plan", help="Preview requirement profiles and intermediate check selection without execution")
+    profile_plan.add_argument("--spec", default="olyder.json")
+    profile_plan.add_argument("--changed-path", action="append", default=[], help="Explicit normalized repository-relative changed path; repeatable")
+    profile_plan.add_argument("--failed-check", action="append", default=[], help="Previously failed check ID; repeatable")
     for name in ("plan", "idea", "verify", "run"):
         s = sub.add_parser(name)
         s.add_argument("--spec", default="olyder.json")
@@ -349,6 +353,11 @@ def main(argv: list[str] | None = None) -> int:
             if args.spec == "olyder.json":
                 message += " Run 'olyder init' to create a starter spec here."
             raise ConfigError(message) from exc
+        if args.command == "profile-plan":
+            from .profiles import plan_profiles
+            print(_json(plan_profiles(spec, changed_paths=args.changed_path,
+                                      failed_check_ids=args.failed_check), indent=2))
+            return 0
         budget = Budget(int(spec.raw.get("limits", {}).get("max_tokens", 30000)))
         if args.command == "plan":
             if args.ai:

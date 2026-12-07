@@ -46,7 +46,7 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
     json_path, md_path, html_path = (output_dir / n for n in ("report.json", "report.md", "report.html"))
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     metadata = {k: report[k] for k in (
-        "requirement_coverage", "independent_critic_status", "selected_checks",
+        "requirement_coverage", "verification_profile_evidence", "independent_critic_status", "selected_checks",
         "full_suite_selected", "full_suite_executed", "policy", "stop_reason", "acceptance_integrity",
         "run_id", "functional_verdict", "budget_verdict", "accounting",
         "wall_seconds", "environment", "verification_selection", "resource_usage", "warnings",

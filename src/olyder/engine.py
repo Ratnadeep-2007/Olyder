@@ -40,6 +40,9 @@ def plan(spec: Spec, budget: Budget | None = None, use_ai: bool = False) -> dict
                     affected_paths=check.get('paths',[]),depends_on=check.get('depends_on',[]),
                     risk='low' if check['type']=='file' else 'requires_execution_review')
     result = {"goal": spec.goal, "tasks": tasks, "locked_spec_sha256": spec.digest, "planner": "deterministic"}
+    if "verification_profiles" in spec.raw:
+        from .profiles import plan_profiles
+        result["verification_profile_plan"] = plan_profiles(spec)
     if use_ai:
         if budget is None:
             raise ValueError("Budget required for AI planning")
@@ -169,7 +172,11 @@ def verify_once(spec: Spec, *, allow_exec: bool = False, use_ai: bool = False, a
         "sources_fetched": len(sources) - len(source_gaps),
         "sources_unavailable": len(source_gaps),
     }
-    return {"goal": spec.goal, "status": status, "spec_sha256": spec.digest, "check_evidence_schema_version": CHECK_EVIDENCE_SCHEMA_VERSION, "requirement_coverage": coverage, "independent_critic_status": critic_status, "selected_checks": [r["id"] for r in results], "full_suite_selected": full_suite_selected, "full_suite_executed": full_suite_selected and blocked_count == 0, "checks": results, "metrics": metrics, "sources": sources, "verifier_note": notes, "ai_concerns": concerns, "budget": budget.snapshot()}
+    report = {"goal": spec.goal, "status": status, "spec_sha256": spec.digest, "check_evidence_schema_version": CHECK_EVIDENCE_SCHEMA_VERSION, "requirement_coverage": coverage, "independent_critic_status": critic_status, "selected_checks": [r["id"] for r in results], "full_suite_selected": full_suite_selected, "full_suite_executed": full_suite_selected and blocked_count == 0, "checks": results, "metrics": metrics, "sources": sources, "verifier_note": notes, "ai_concerns": concerns, "budget": budget.snapshot()}
+    if "verification_profiles" in spec.raw:
+        from .profiles import profile_evidence
+        report["verification_profile_evidence"] = profile_evidence(spec, results, coverage)
+    return report
 
 
 def run_loop(spec: Spec, *, allow_exec: bool, execute_builder: bool, use_ai: bool, allow_network: bool, output: Path, max_iterations: int | None = None, sandbox: str = "host", docker_image: str = "python:3.13-slim", docker_network: str = "none", agent: str | None = None, trace_dir: Path | None = None, mode: str | None = None) -> dict:
