@@ -13,7 +13,7 @@ Install Beta 2 in a Python 3.11+ virtual environment to follow the tested
 setup below. From your project root, run the command for your editor.
 
 ```sh
-python -m pip install "olyder==0.5.0b2"
+python -m pip install "olyder==0.5.0"
 python -m olyder --version
 ```
 
