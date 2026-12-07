@@ -149,6 +149,32 @@ def _execute(adapter, backend, workspace, prompt, timeout):
     return usage, None
 
 
+def _prepare_harness(workspace, backend):
+    root = workspace.harness()
+    preparation = getattr(backend, "prepare_detached", None)
+    if preparation:
+        preparation(root, writable=False)
+    files = tree(root)
+    return root, (files, file_modes(root, files), directories(root))
+
+
+def _validate_harness(workspace, root, inputs, spec):
+    if _digest(spec.path) != spec.digest:
+        raise WorkspaceViolation("Original contract changed during verification")
+    workspace.validate()
+    files, modes, dirs = inputs
+    actual = tree(root)
+    if ({name: value for name, value in files.items() if workspace.is_protected(name)}
+            != {name: value for name, value in actual.items() if workspace.is_protected(name)}):
+        raise WorkspaceViolation("Trusted acceptance assets changed during verification")
+    if any(actual.get(name) != value for name, value in files.items()):
+        raise WorkspaceViolation("Verifier modified implementation inputs; proposal was not verified unchanged")
+    if file_modes(root, files) != modes:
+        raise WorkspaceViolation("Verifier modified input file permissions")
+    if not dirs <= directories(root):
+        raise WorkspaceViolation("Verifier removed input directories")
+
+
 def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None,
         mode=None, output=None, use_ai=False, docker_image='python:3.13-slim',
         docker_network='none', sink=None, model_provider=None, max_iterations=None,
@@ -269,13 +295,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     if cap is not None and (not usage or not usage.get('usage_complete') or
                         sum(o.get('observed_tokens') or 0 for o in account.observations if o['role']=='builder')>cap):
                         builder_stop='agent_token_soft_cap'
-                root=workspace.harness()
-                preparation=getattr(control.check_backend,'prepare_detached',None)
-                if preparation:
-                    preparation(root,writable=False)
-                input_before=tree(root)
-                modes_before=file_modes(root,input_before)
-                trusted_before={n:h for n,h in input_before.items() if workspace.is_protected(n)}
+                root, inputs = _prepare_harness(workspace, control.check_backend)
                 verification_spec=Spec(contract,root,copy.deepcopy(spec.raw),spec.digest)
                 # Preserve relative checks; absolute interpreter argv[0] is allowed.
                 for check in verification_spec.checks:
@@ -304,7 +324,15 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         trace_dir=Path(trace_dir) if trace_dir else None)
                     test_ms+=item['metrics']['total_check_duration_ms']
                     executed_count+=item['metrics']['executed_checks']
-                    if selected is not None and selected!={c['id'] for c in spec.checks} and item['checks'] and all(c['status']=='pass' for c in item['checks']):
+                    if (item["status"] == "needs_review" and not item["full_suite_selected"]
+                            and item["checks"] and all(check["status"] == "pass" for check in item["checks"])):
+                        control.check()
+                        _validate_harness(workspace, root, inputs, spec)
+                        # Rebuild from the same proposal so intermediate outputs cannot enter the final suite.
+                        root, final_inputs = _prepare_harness(workspace, control.check_backend)
+                        if final_inputs != inputs:
+                            raise WorkspaceViolation("Final harness inputs differ from the intermediate attempt")
+                        verification_spec = Spec(contract, root, copy.deepcopy(spec.raw), spec.digest)
                         selections[-1]['final_full_suite']=[c['id'] for c in spec.checks]
                         item=verify_once(verification_spec,allow_exec=permissions.allow_exec,
                             allow_network=permissions.allow_network,budget=token_budget,
@@ -337,16 +365,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         observed=control.model_observations[observations_start:]
                         account.settle(critic_ticket,observed[-1] if observed else None)
                 control.check()
-                if _digest(spec.path)!=spec.digest:
-                    raise WorkspaceViolation('Original contract changed during verification')
-                workspace.validate()
-                input_after=tree(root)
-                if trusted_before != {n:h for n,h in input_after.items() if workspace.is_protected(n)}:
-                    raise WorkspaceViolation('Trusted acceptance assets changed during verification')
-                if any(input_after.get(n)!=h for n,h in input_before.items()):
-                    raise WorkspaceViolation('Verifier modified implementation inputs; proposal was not verified unchanged')
-                if file_modes(root,input_before)!=modes_before:
-                    raise WorkspaceViolation('Verifier modified input file permissions')
+                _validate_harness(workspace, root, inputs, spec)
                 # An omitted check keeps its last observation until it runs again.
                 observed_before = [previous[c["id"]] for c in item["checks"] if c["id"] in previous]
                 delta = progress(observed_before, item["checks"])
