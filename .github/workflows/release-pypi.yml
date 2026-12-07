@@ -1,4 +1,4 @@
-name: Publish Olyder beta to PyPI
+name: Publish Olyder to PyPI
 
 on:
   release:
@@ -9,12 +9,10 @@ permissions: {}
 
 jobs:
   verify-and-package:
-    name: Verify tagged beta release and build artifacts
-    if: github.event.release.prerelease == true
+    name: Verify tagged release and build artifacts
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
       RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +43,7 @@ jobs:
       - name: Upload the exact verified distribution files
         uses: actions/upload-artifact@v4
         with:
-          name: olyder-verified-beta-dist
+          name: olyder-verified-dist
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -63,7 +61,7 @@ jobs:
       - name: Download verified distribution files
         uses: actions/download-artifact@v4
         with:
-          name: olyder-verified-beta-dist
+          name: olyder-verified-dist
           path: dist/
       - name: Trusted Publishing via short-lived OIDC token
         uses: pypa/gh-action-pypi-publish@release/v1
