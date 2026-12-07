@@ -143,9 +143,21 @@ project root.
 
 | Where | How to start |
 | --- | --- |
+| Add local or CI verification | `olyder verify` and a checked-in `olyder.json`. Use the [GitHub Actions starter](docs/GITHUB_ACTIONS.md) for pull requests |
+| Coordinate an existing coding agent | Use a [detached task](docs/COORDINATION.md) to submit, verify, and approve a specific revision |
+| Integrate a tool or application | Python [SDK](docs/UNIVERSAL_GUIDE.md) or read-only-by-default stdio `olyder mcp` |
+| Connect a compatible ACP editor | Optional [ACP v1 bridge](docs/ACP_BRIDGE.md) via `olyder[acp]` |
+| Review evidence with another model | `olyder verify --ai` with a configured OpenAI-compatible endpoint |
+| Run bounded correction attempts | Configured Codex, OpenCode, Claude, or executable adapter with explicit builder permissions and a reviewed [Docker sandbox](docs/UNIVERSAL_GUIDE.md) |
 | **Codex** | Run `python -m olyder setup codex` from your project root. [Codex setup](docs/UNIVERSAL_GUIDE.md#use-olyder-in-codex) |
 | **Google Antigravity** | Run `python -m olyder setup antigravity` from your project root. [Antigravity setup](docs/ANTIGRAVITY.md) |
 | **OpenCode or Claude Code** | Run `python -m olyder setup opencode` or `python -m olyder setup claude`. [Editor setup](docs/UNIVERSAL_GUIDE.md#quick-global-editor-setup) |
+
+`olyder doctor` reports local capabilities. Skills can be installed repeatedly
+and preserve customized files unless you pass `--force`.
+See the [integration guide](docs/UNIVERSAL_GUIDE.md) for configuration, execution
+permissions, resuming runs, and reports. The [scenario examples](docs/EXAMPLES.md)
+cover browser, staging, and data workflows.
 
 Use `python -m olyder doctor` to check local capabilities. Add `--global` to
 an editor setup command to install the skill for all your projects.

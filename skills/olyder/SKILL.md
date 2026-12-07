@@ -30,6 +30,7 @@ The deterministic workflow works locally without a model API key.
 6. **Re-verify.** Rerun the full approved spec against the corrected change and
    report its new verdict. Subset results and unresolved mandatory evidence
    cannot establish acceptance.
+   7. **External task.** For a controller-assigned external task, edit only the proposal directory. Use `olyder task status` and `olyder task submit` to identify the revision. Read the structured failure evidence, repair the proposal, and submit again. Completion is a separate controller decision. Never request or copy the controller key.
 
 ## Worked example
 
