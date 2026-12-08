@@ -1,15 +1,15 @@
-# Olyder PyPI beta release runbook
+# Olyder PyPI release runbook
 
 ## Release status
 
-**Olyder `0.5.0b2` is published.** Install it with
-`python -m pip install "olyder==0.5.0b2"`.
+**Olyder `0.5.0` is published.** Install it with
+`python -m pip install "olyder==0.5.0"`.
 The CLI, Python module, and normalized PyPI name are all `olyder`.
-[PyPI release](https://pypi.org/project/Olyder/0.5.0b2/) · [GitHub prerelease](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.0b2)
+[PyPI release](https://pypi.org/project/Olyder/0.5.0/) · [GitHub release](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.0)
 
-The procedures below record the first release and describe the maintainer
+The procedures below record the release process and describe the maintainer
 checks for future builds. Merging a pull request and publishing a release are
-separate actions. See [known limitations](KNOWN_LIMITATIONS.md) for beta
+separate actions. See [known limitations](KNOWN_LIMITATIONS.md) for current
 boundaries.
 
 ## What CI verifies before publication
@@ -77,7 +77,7 @@ Review the diff and successful checks in the release preparation PR. A
 maintainer merges it into `main` only after all CI checks pass.
 **Do not merge experimental ACP PR #5 as part of this release.**
 
-### 5. Trigger one intentional pre-release
+### 5. Trigger one intentional release
 
 For a new version, update the package metadata and distribution filename
 references in the build and release workflows. Confirm the trusted publisher
@@ -86,11 +86,11 @@ https://github.com/Ratnadeep-2007/Olyder/releases/new
 
 - Target: `main` at the reviewed release-preparation merge commit.
 - Create a new tag and title matching the version in the reviewed package.
-- Mark **Set as a pre-release**.
-- Describe known limitations and say clearly this is experimental.
+- Check **Set as a pre-release** only for alpha, beta, or release-candidate tags.
+- Describe known limitations and note any experimental options.
 - Choose **Publish release** only when ready for the public PyPI upload.
 
-Publishing that GitHub prerelease triggers `.github/workflows/release-pypi.yml`,
+Publishing that GitHub release triggers `.github/workflows/release-pypi.yml`,
 which verifies that the tag's source is already on `main`, confirms the
 tag equals the package version, builds/checks/installs the wheel and sdist,
 and then waits for `pypi` environment approval before uploading via
@@ -104,7 +104,7 @@ https://pypi.org/project/olyder/
 In a fresh clean interpreter, run:
 
 ```powershell
-python -m pip install "olyder==0.5.0b2"
+python -m pip install "olyder==0.5.0"
 python -m olyder --version
 python -m olyder setup --global
 python -m olyder doctor
@@ -131,7 +131,7 @@ PyPI published files and version numbers are immutable. If publication
 fails before upload, fix the issue and cut a **new tag/version** only if
 the original version has been uploaded; if nothing was published, rerunning
 the same release workflow may be possible after resolving configuration.
-For a bad published beta, release a fix under a new version,
+For a bad published release, publish a fix under a new version,
 explain the issue, and yank the bad version in PyPI if appropriate. Do not
 silently overwrite previously published distributions.
 
@@ -142,7 +142,7 @@ silently overwrite previously published distributions.
 - [ ] The PyPI project has the Trusted Publisher configured with matching fields.
 - [ ] GitHub `pypi` environment requires human approval when available.
 - [ ] Reviewed merge on `main`, with a new tag matching package metadata.
-- [ ] GitHub release explicitly marked pre-release.
+- [ ] GitHub release matches the reviewed version tag (`Set as a pre-release` unchecked for stable releases).
 - [ ] Upload action completed successfully.
 - [ ] Fresh pip install, doctor and editor setup verified.
 - [ ] Release notes disclose experimental components and budget/security limits.

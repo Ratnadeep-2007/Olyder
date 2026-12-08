@@ -13,7 +13,7 @@ license-files = ["LICENSE"]
 authors = [{name = "Olyder Contributors"}]
 keywords = ["ai-agents", "testing", "verification", "mcp", "coding-agents", "agent-skills"]
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",

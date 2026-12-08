@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.5.0b2 — simpler setup and pull request checks
+## 0.5.0 — stable PyPI release, task coordination, and security checks
+
+- Published **Olyder `0.5.0`** to PyPI (`v0.5.0`), updated docs and workflows to target `0.5.0`, and enabled stable release uploads via Trusted Publishing.
+- Refreshed onboarding in `README.md` with the cart-pricing replay GIF, sanitized ClipVault case study, `.claude-plugin` metadata, portable replay launch paths, and Evidence summary sections near the top of HTML and Markdown reports.
+- Added local security verification checks (`olyder.security.json`, `docs/SECURITY_CHECKS.md`) and JSON credential redaction in reports.
+- Added detached task coordination (`olyder task`), workspace agent registry/delivery and optional Herdr integration (`olyder agent`), and offline paired agent evaluations (`olyder bench`).
+
+## 0.5.0b2 — simpler setup and pull request checks (historical prerelease)
 
 - Install from PyPI and run Olyder with `python -m olyder`. The Codex and
   Antigravity guides show how to check that your editor found the workspace skill.

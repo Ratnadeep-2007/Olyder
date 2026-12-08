@@ -7,7 +7,7 @@ file checks you choose, then shows what passed, what failed, and what couldn't
 run. Use the same checks on your machine, from an editor, or on a GitHub pull
 request.
 
-[![PyPI](https://img.shields.io/pypi/v/olyder?include_prereleases)](https://pypi.org/project/olyder/)
+[![PyPI](https://img.shields.io/pypi/v/olyder)](https://pypi.org/project/olyder/)
 [![CI](https://github.com/Ratnadeep-2007/Olyder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ratnadeep-2007/Olyder/actions/workflows/ci.yml)
 [![Apache 2.0 license](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
@@ -22,11 +22,11 @@ still needed evidence. [ClipVault case study](docs/CLIPVAULT_CASE_STUDY.md)
 
 ## Quick start
 
-Activate a Python 3.11+ virtual environment and install the
-[Olyder beta from PyPI](https://pypi.org/project/Olyder/).
+Activate a Python 3.11+ virtual environment and install
+[Olyder from PyPI](https://pypi.org/project/Olyder/).
 
 ```sh
-python -m pip install --pre olyder
+python -m pip install olyder
 python -m olyder demo
 ```
 
@@ -34,7 +34,7 @@ Open `.olyder/demo/pass/report.html` to see the verdict and the two checks
 behind it. The demo runs offline after installation and needs no API key.
 Use `python -m olyder demo --fail` to see a failed check in
 `.olyder/demo/fail/report.html`.
-Run `python -m olyder --version` to see which beta you installed.
+Run `python -m olyder --version` to confirm the installed version.
 
 For a new virtual environment, run `python -m venv .venv`, then activate it
 with `source .venv/bin/activate` on macOS or Linux, or

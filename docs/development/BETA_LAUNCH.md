@@ -1,4 +1,4 @@
-# Olyder beta launch plan
+# Olyder launch plan
 
 ## Start with one pull request
 
@@ -25,12 +25,11 @@ expanding distribution.
    to reproduce a passing check with an unresolved mandatory requirement.
    [Cart example](../../examples/demo-app/) · [Case study and incomplete verification example](../CLIPVAULT_CASE_STUDY.md)
 
-Send readers to the GitHub quickstart. The PyPI beta can be tried with Python
-3.11 or newer using `python -m pip install olyder==0.5.0b2`, followed by
-`python -m olyder demo`. The report summary from this patch requires a checkout
-containing the patch or a subsequent release. The reusable workflow in this
-checkout pins Beta 2 and runs the published package.
-[GitHub quickstart](https://github.com/Ratnadeep-2007/Olyder#quick-start) · [PyPI beta](https://pypi.org/project/olyder/0.5.0b2/)
+Send readers to the GitHub quickstart. Olyder `0.5.0` can be installed from
+PyPI with Python 3.11 or newer using `python -m pip install "olyder==0.5.0"`,
+followed by `python -m olyder demo`. Both this checkout and the reusable
+workflow use `0.5.0`.
+[GitHub quickstart](https://github.com/Ratnadeep-2007/Olyder#quick-start) · [PyPI release](https://pypi.org/project/olyder/0.5.0/)
 
 ## Two-week rollout
 
