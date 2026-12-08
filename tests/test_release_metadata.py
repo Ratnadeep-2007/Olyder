@@ -1,4 +1,4 @@
-"""Beta package identity and CLI version must stay synchronized."""
+"""Package identity and CLI version must stay synchronized."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -16,6 +16,7 @@ def test_package_metadata_matches_module_version():
     assert metadata["project"]["name"] == "Olyder"
     assert metadata["project"]["version"] == olyder.__version__ == "0.5.0"
     assert metadata["project"]["requires-python"] == ">=3.11"
+    assert "Development Status :: 5 - Production/Stable" in metadata["project"]["classifiers"]
     assert "acp" in metadata["project"]["optional-dependencies"]
 
 
