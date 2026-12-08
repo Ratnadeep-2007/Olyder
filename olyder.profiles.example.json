@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "goal": "Demonstrate scoped verification evidence (documentation only)",
+  "checks": [
+    {
+      "id": "project-docs",
+      "type": "file",
+      "path": "README.md",
+      "exists": true,
+      "paths": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "threat-model-docs",
+      "type": "file",
+      "path": "docs/THREAT_MODEL.md",
+      "exists": true,
+      "paths": [
+        "docs/THREAT_MODEL.md"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "functional-docs",
+      "text": "Project documentation exists",
+      "acceptance_check_ids": [
+        "project-docs"
+      ]
+    },
+    {
+      "id": "security-docs",
+      "text": "Threat model document exists; this is not a security test",
+      "acceptance_check_ids": [
+        "threat-model-docs"
+      ]
+    },
+    {
+      "id": "feasibility-review",
+      "text": "A human must assess feasibility; no executable evidence supplied",
+      "mandatory": false,
+      "acceptance_check_ids": []
+    }
+  ],
+  "verification_profiles": {
+    "codebase": {
+      "requirement_ids": [
+        "functional-docs"
+      ],
+      "always_run": false
+    },
+    "security": {
+      "requirement_ids": [
+        "security-docs"
+      ],
+      "always_run": true
+    },
+    "ideation": {
+      "requirement_ids": [
+        "feasibility-review"
+      ],
+      "always_run": false
+    }
+  },
+  "incremental": true
+}

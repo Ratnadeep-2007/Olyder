@@ -3,6 +3,7 @@ import sys
 
 import pytest
 
+from olyder import sdk
 from olyder.impact import select_checks
 from olyder.sdk import Permissions, resume, run
 from olyder.state import RunStore
@@ -53,7 +54,21 @@ def test_uncertain_builder_is_never_replayed(tmp_path):
 
 
 @pytest.mark.parametrize("regress", [False, True])
-def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tmp_path, regress):
+def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tmp_path, regress, monkeypatch):
+    phases = []
+    build_harness = sdk.ProtectedWorkspace.harness
+    verify_once = sdk.verify_once
+
+    def record_harness(workspace):
+        phases.append("harness")
+        return build_harness(workspace)
+
+    def record_verification(spec, **options):
+        phases.append("subset" if options.get("only") else "full")
+        return verify_once(spec, **options)
+
+    monkeypatch.setattr(sdk.ProtectedWorkspace, "harness", record_harness)
+    monkeypatch.setattr(sdk, "verify_once", record_verification)
     (tmp_path / "answer").write_text("0")
     builder = (
         "from pathlib import Path; p=Path('answer'); n=int(p.read_text()); "
@@ -82,6 +97,7 @@ def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tm
     assert result["history"][-1]["progress_delta"]["regressions"] == (["invariant"] if regress else [])
     assert result["status"] == ("failed" if regress else "passed")
     assert (tmp_path / "answer").read_text() == ("0" if regress else "3")
+    assert phases == ["harness", "full", "harness", "subset", "harness", "subset", "harness", "full"]
 
 
 def test_full_final_suite_catches_unsound_declared_mapping(tmp_path):

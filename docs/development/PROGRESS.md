@@ -1,5 +1,37 @@
 # Olyder development ledger
 
+## Adaptive verification P0 baseline
+
+Audited [`686080c`](https://github.com/Ratnadeep-2007/Olyder/commit/686080c66e85d225113c49ccdd52e6cc42068562) on `feat/adaptive-verification` for [draft PR #22](https://github.com/Ratnadeep-2007/Olyder/pull/22). The branch added nine files or file changes over the source tagged `v0.5.0` (`d7d617a`). Package metadata still identifies both as 0.5.0, so record the source revision and checker digest when comparing runs.
+
+- `git diff v0.5.0..686080c` and source inspection covered configuration and requirement mapping, CLI and SDK entry points, MCP permissions, the check registry, impact selection, the detached workspace, reports and external task coordination.
+- Native Windows Python 3.11.15, pytest 9.1.1. `python -m pytest -p no:cacheprovider -q tests/test_verification_profiles.py` passed 15 tests. The full check, `python -m pytest -p no:cacheprovider -q -rs`, returned 419 passed, 8 skipped and two fixture failures. Both failed at Windows symlink creation with WinError 1314 before reaching verification. An earlier restricted process could not create pytest temporary fixtures.
+- [GitHub Actions baseline](https://github.com/Ratnadeep-2007/Olyder/actions/runs/47887212403) reported failure overall. Six Python matrix jobs, package builds, Docker isolation, reusable acceptance and the Linux/Windows ACP jobs passed. The macOS ACP job was cancelled with no recorded steps. The reusable acceptance job uses the pinned released runtime. The matrix tests install the branch.
+- The tagged release ignores profile metadata and has no `profile-plan` command. Existing profile-free specifications keep their existing semantics. Checker digest changes require starting a new external task or SDK run and independently verifying again.
+- Profiles use existing check grants and attempt-local evidence. The independent reviewer confirmed that profiles cannot grant execution or network access. The shared engine requires full selection and mandatory evidence for a passing result. External task completion additionally checks the submitted revision, report digest and controller approval.
+- The reviewer identified SDK harness reuse on a final rerun, incomplete SDK apply/resume binding to the exact verified proposal, repeated traversal of shared dependency edges, and missing distinctions in profile evidence. The implementation milestone below addresses the final rerun first. The other findings remain tracked for follow-up.
+
+### Final harness isolation after incremental verification
+
+**Decision.** A passing intermediate subset earns a full run in a fresh harness. The SDK checks the captured inputs after the subset, verifies matching starting files, modes and directories in the rebuilt harness, and checks the full run's inputs before recording its result. The existing permissions and final verdict rules still govern execution and acceptance.
+
+| Candidate | Value / reliability / alignment / feasibility / maintainability / efficiency | Weighted | Decision |
+| --- | --- | ---: | --- |
+| Rebuild and validate the final harness | 5 / 5 / 5 / 5 / 4 / 4 | 4.85 | Implement. One extra bounded snapshot only at the subset-to-full transition. |
+| Deep-copy the already-used harness | 2 / 1 / 2 / 4 / 3 / 3 | 2.10 | Reject. It carries intermediate outputs forward. |
+| Disable adaptive selection | 2 / 4 / 3 / 5 / 5 / 2 | 3.30 | Reject. Existing fallback and a fresh final harness preserve the intended repair flow. |
+| Unify immutable SDK apply and resume revision binding | 5 / 5 / 5 / 2 / 3 / 3 | 4.40 | Defer to a dedicated P0 change covering capture, checkpoint and application together. |
+| Add inventory or a native scanner | 4 / 3 / 4 / 3 / 3 / 3 | 3.50 | Defer until P0 integrity and controlled evaluation are ready. |
+
+**Validation.** The lifecycle assertions in `tests/test_impact_recovery.py` failed on both baseline variants at the missing fresh harness and passed after applying the SDK change. The variants retain existing checks for the passing repair and the regression caught by the full suite. The focused pytest run over impact/recovery, profiles, workspace, protected harness, verdict, agent communication and MCP passed 96 tests in 83.71 s on Windows. The full Windows rerun returned 419 passed, 8 skipped and the same two symlink fixture failures in 261.64 s. The Linux cross-check with Python 3.14.4 and pytest 9.2.0 passed 149 tests in 7.49 s, including the full 99-scenario file and both symlink cases. After installing the patched checkout with `pip install -e '.[acp]' pytest`, the full Linux `python -B -m pytest -p no:cacheprovider -q -rs` passed 425 tests in 20.97 s, with four opt-in Docker/browser tests skipped. Earlier source-only Linux invocations failed to resolve Olyder in subprocesses. These aggregate timings are test-run measurements. The documentation-only example returned a read-only preview and a file-check pass with zero model calls.
+
+**Independent review.** A separate Codex reviewer confirmed both phase validations and found no blocking issue in the scoped patch. The review also noted that validation of full deterministic evidence could move before a paid critic call. SDK snapshot/application binding remains a separate integrity gap. Herdr inventory showed an Antigravity session and two OpenCode sessions, one with a prior free-quota exhaustion notice. The command environment lacked Herdr managed-pane context for dispatch. The implementation, independent review and evaluation research used separate Codex agents. Transport and MCP evidence here comes from regression fixtures.
+
+**Comparative evaluation readiness.** Reuse the current preregistration, trial records and holdout hash. The current two-arm scaffold compares conventional public checks with Olyder coordination. The command `python -m olyder.evals offline FRESH_OUTPUT` completed 30 scripted trials, 15 per arm. Each arm had 5 false completions, a 68.75% hidden check pass rate, zero evaluator errors, and zero missing submissions. It cannot establish the comparative value of adaptive selection or scanner coverage. For a live study, freeze one fixture, starting revision, prompt, tools, model settings and budgets across A (ordinary coding agent), B (public tests and a scanner), and C (the same tests and scanner under Olyder). Counterbalance repeated triplets. Capture contemporaneous completion signals and interventions, keep hidden scoring in a separately isolated controller, and record unknown usage explicitly. Require evidence of an intermediate subset and an independent full suite in C. No live trial was authorized with a provider budget. Compare the independent verifier environments described by [Harbor](https://github.com/harbor-framework/harbor/blob/main/docs-mintlify/tasks/verifier.mdx) and the frozen patch evaluation approach in [SWE-bench](https://www.swebench.com/SWE-bench/guides/evaluation/).
+
+**Limits.** Fresh harness validation covers the transition between verification phases. SDK apply and resume revision binding, planner resource bounds, and evidence-state and redaction semantics remain open. Host execution has no OS containment. A representative measurement of harness rebuild overhead and live A/B/C developer outcomes remains pending.
+
+
 2026-11-27. Baseline is GitHub `main` at `5f594d0` (0.5.0b2).
 Development is on `feat/verification-reliability` in a separate worktree.
 Security controls and redaction work are tracked in [PR #14](https://github.com/Ratnadeep-2007/Olyder/pull/14), which was open at baseline.
