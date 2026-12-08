@@ -1,4 +1,9 @@
 # Changelog
+## 0.5.1 — 2026-12-08
+
+- Includes the adaptive verification fix (squash-merged from PR #22).
+- - PyPI listing rebuilt from the corrected README: stable install instructions, no beta wording.
+  - - Release and CI workflows updated to the 0.5.1 artifact names.
 
 ## 0.5.0 — stable PyPI release, task coordination, and security checks
 
