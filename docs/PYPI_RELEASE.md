@@ -2,10 +2,10 @@
 
 ## Release status
 
-**Olyder `0.5.0` is published.** Install it with
-`python -m pip install "olyder==0.5.0"`.
+**Olyder `0.5.1` is published.** Install it with
+`python -m pip install "olyder==0.5.1"`.
 The CLI, Python module, and normalized PyPI name are all `olyder`.
-[PyPI release](https://pypi.org/project/Olyder/0.5.0/) · [GitHub release](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.0)
+[PyPI release](https://pypi.org/project/Olyder/0.5.1/) · [GitHub release](https://github.com/Ratnadeep-2007/Olyder/releases/tag/v0.5.1)
 
 The procedures below record the release process and describe the maintainer
 checks for future builds. Merging a pull request and publishing a release are
@@ -104,7 +104,7 @@ https://pypi.org/project/olyder/
 In a fresh clean interpreter, run:
 
 ```powershell
-python -m pip install "olyder==0.5.0"
+python -m pip install "olyder==0.5.1"
 python -m olyder --version
 python -m olyder setup --global
 python -m olyder doctor
