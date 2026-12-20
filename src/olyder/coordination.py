@@ -189,12 +189,18 @@ def submit_task(workspace, run_id, proposal_revision, *, agent_id, agent_session
     return _view(state, saved, proposal_revision)
 
 
-def _repair(state, result):
+def _repair(state, result, spec=None):
+    declared = {c["id"]: c for c in spec.checks} if spec is not None else {}
     findings = []
+    holdout_failed = []
     for check in result["checks"]:
         if check["status"] != "fail":
             continue
         check_id = check["id"]
+        visibility = check.get("visibility", declared.get(check_id, {}).get("visibility", "public"))
+        if visibility == "holdout":
+            holdout_failed.append(check.get("category") or declared.get(check_id, {}).get("category") or "general")
+            continue
         findings.append({
             "id": hashlib.sha256(f"{state['run_id']}:{check_id}".encode()).hexdigest(),
             "status": "confirmed_failure", "check_id": check_id, "type": check["type"],
@@ -202,11 +208,18 @@ def _repair(state, result):
                                 if check_id in coverage["check_ids"]],
             "observation": check["details"], "evidence_ref": f"checks/{check_id}",
         })
-    return {
+    message = {
         **_event(state, "repair.requested"), "recipient_agent_id": state["agent_id"],
         "findings": findings, "protected_acceptance_inputs": True,
         "required_action": "Change implementation files and submit the new proposal revision",
     }
+    if holdout_failed:
+        message["holdout_summary"] = {
+            "failed_count": len(holdout_failed),
+            "categories": sorted(set(holdout_failed)),
+            "hint": "One or more hidden holdout checks failed (details withheld). Generalize your solution beyond the public examples.",
+        }
+    return message
 
 
 def _event(state, name):
@@ -267,7 +280,7 @@ def verify_task(workspace, run_id, *, controller_key, permissions=None):
     verification = {**_event(state, "verification.completed" if phase == "verified"
                              else "verification.blocked" if phase == "blocked"
                              else "verification.finished"), "status": result["status"]}
-    repair = _repair(state, result) if phase == "repair_required" else None
+    repair = _repair(state, result, spec) if phase == "repair_required" else None
     state = store.update(run_id, latest["revision"], {
         "phase": f"task_{phase}", "result": result, "verification": verification,
         "verified_revision": revision if phase == "verified" else None, "repair": repair,

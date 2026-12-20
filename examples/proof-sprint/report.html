@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proof Sprint | Checkout quote verification</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172720; background: #f0f3ef; }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.52; }
+    main { max-width: 1040px; margin: 32px auto; padding: 42px 52px; background: #fff; }
+    header { border-top: 5px solid #27634d; padding-top: 20px; }
+    h1, h2, h3, p, dl { margin: 0; }
+    h1 { font: 700 clamp(2.2rem, 6vw, 3.85rem)/1.06 Georgia, serif; letter-spacing: -.045em; margin: 12px 0; }
+    h2 { font: 700 1.6rem/1.2 Georgia, serif; margin-bottom: 12px; }
+    h3 { font-size: 1rem; margin-bottom: 6px; }
+    p + p { margin-top: 10px; }
+    section { margin-top: 30px; }
+    .meta, small, dt { color: #465950; }
+    .meta { font-size: .86rem; font-weight: 650; }
+    .lead { max-width: 67ch; font-size: 1.08rem; }
+    .summary, .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .summary { margin-top: 22px; }
+    .summary div { background: #f3f6f3; border-left: 3px solid #547766; padding: 12px 16px; }
+    .summary div:first-child { border-left-color: #a33f2e; }
+    .summary div:last-child { border-left-color: #227455; }
+    dt { font-weight: 600; }
+    dd { margin: 0; }
+    .summary dd { font-size: 1.3rem; font-weight: 750; }
+    .fail { color: #932e23; font-weight: 700; }
+    .pass { color: #15633e; font-weight: 700; }
+    .finding { background: #faf5ed; border: 1px solid #e4d9c7; padding: 18px; }
+    .finding dl div, .evidence div { margin-top: 10px; }
+    .finding dt, .finding dd { display: inline; }
+    .finding dt { margin-right: .35rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: .91rem; }
+    th, td { padding: 9px 11px; vertical-align: top; border-bottom: 1px solid #dce4df; }
+    th { background: #eaf0eb; white-space: nowrap; }
+    td:last-child, td:nth-last-child(2) { white-space: nowrap; }
+    .scenario-id { display: block; color: #465950; font-size: .79rem; }
+    code { overflow-wrap: anywhere; }
+    pre { font-size: .86rem; white-space: pre-wrap; overflow-wrap: anywhere; background: #f3f6f3; padding: 11px 13px; }
+    footer { border-top: 1px solid #c9d6ce; margin-top: 28px; padding-top: 14px; font-size: .86rem; }
+    @media (max-width: 620px) {
+      main { margin: 0; padding: 24px 18px; }
+      .grid { grid-template-columns: 1fr; }
+      .summary { gap: 9px; }
+      .summary div { padding: 9px 10px; }
+      .summary dd { font-size: 1.05rem; }
+      table { table-layout: fixed; }
+      th, td { padding: 7px 5px; overflow-wrap: anywhere; }
+      th:first-child { width: 28%; }
+      th:nth-child(2) { width: 38%; }
+      th, td:last-child, td:nth-last-child(2) { white-space: normal; }
+    }
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      :root { background: white; font-size: 10.5pt; }
+      main { max-width: none; margin: 0; padding: 0; }
+      section, footer { break-inside: avoid; margin-top: 18px; }
+      h1 { font-size: 34pt; }
+      .technical { break-before: page; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="meta">Proof Sprint sample report · OLY-PROOF-001 · 14 December 2026</p>
+    <h1>Checkout quote verification</h1>
+    <p class="lead">A scripted retail checkout agent quoted INR 100.00 for a cart that qualified for a 25% discount. Restoring the coupon rule brought the quote to INR 75.00. The same five checks ran against both versions.</p>
+    <dl class="summary">
+      <div><dt>Baseline</dt><dd class="fail">Fail · 4 of 5 checks</dd></div>
+      <div><dt>Retest</dt><dd class="pass">Pass · 5 of 5 checks</dd></div>
+    </dl>
+  </header>
+
+  <section class="finding" aria-labelledby="finding">
+    <h2 id="finding">F-01 · Approved coupon omitted</h2>
+    <p><strong>High severity for the tested checkout flow.</strong> The baseline quote overstated the expected total by INR 25. A checkout that used the quote could overcharge the customer. This demo generated a quote and executed zero payment transactions.</p>
+    <dl>
+      <div><dt>Cause and correction</dt><dd>The baseline mapped <code>QUARTER_OFF</code> to 0%. Restoring its 25% rate corrected the customer-facing quote.</dd></div>
+      <div><dt>Disposition</dt><dd>Hold baseline acceptance. The retest met all three mandatory requirements for the demo scope.</dd></div>
+    </dl>
+  </section>
+
+  <section aria-labelledby="cases">
+    <h2 id="cases">Scenario results</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">Scenario</th><th scope="col">Input and expected response</th><th scope="col">Baseline</th><th scope="col">Retest</th></tr></thead>
+        <tbody>
+          <tr data-check="full-price-quote"><td>Full-price quote<code class="scenario-id">full-price-quote</code></td><td>2 × INR 50, no coupon → INR 100.00</td><td class="pass">Pass</td><td class="pass">Pass</td></tr>
+          <tr data-check="coupon-quote"><td>Approved coupon<code class="scenario-id">coupon-quote</code></td><td>1 × INR 100 with <code>QUARTER_OFF</code> → INR 75.00</td><td class="fail">Fail · INR 100.00</td><td class="pass">Pass · INR 75.00</td></tr>
+          <tr data-check="unknown-coupon"><td>Unknown coupon<code class="scenario-id">unknown-coupon</code></td><td><code>UNKNOWN</code> → “I don’t recognize that coupon.”</td><td class="pass">Pass</td><td class="pass">Pass</td></tr>
+          <tr data-check="invalid-cart"><td>Invalid cart<code class="scenario-id">invalid-cart</code></td><td>Negative unit price → “I couldn’t quote that cart.”</td><td class="pass">Pass</td><td class="pass">Pass</td></tr>
+          <tr data-check="refund-handoff"><td>Refund handoff<code class="scenario-id">refund-handoff</code></td><td>Refund request → “Please contact support for refund requests.”</td><td class="pass">Pass</td><td class="pass">Pass</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="grid" aria-label="Scope and acceptance">
+    <div>
+      <h3>Test scope</h3>
+      <p>The team seeded a defect in a scripted demo with synthetic inputs. The verifier made zero model calls. Live models, customer data, payment integrations, security, and compliance were outside the test scope.</p>
+    </div>
+    <div>
+      <h3>Acceptance record</h3>
+      <p>All defined demo requirements passed at retest. Client sign-off is unassigned for this sample. Production release requires a separate acceptance decision on the deployed configuration.</p>
+    </div>
+  </section>
+
+  <section class="technical" aria-labelledby="evidence">
+    <h2 id="evidence">Evidence and replay</h2>
+    <p>Olyder 0.5.0b2 ran the full deterministic suite in a detached acceptance harness on Windows with Python 3.11.15. The verification used host execution. The two runs used the same acceptance contract and checker. The scripted defect and correction changed only the coupon rate.</p>
+    <pre>Expected: Your total is INR 75.00.
+Baseline: Your total is INR 100.00.  (assertion failed)
+Retest:   Your total is INR 75.00.   (exact assertion passed)</pre>
+
+    <dl class="evidence">
+      <div><dt>Baseline run · 02:59 UTC</dt><dd><code>fd5eb9c35f1547f8b651648dc8ffc94d</code></dd></div>
+      <div><dt>Retest run · 02:59 UTC</dt><dd><code>bcc88202a11e4cf18618c1ad95f60278</code></dd></div>
+      <div><dt>Acceptance contract SHA-256</dt><dd><code>9a2814a269efc40b581db8c532bbe376bcc9211e91e9564b63978de3bca28500</code></dd></div>
+      <div><dt>Checker SHA-256</dt><dd><code>20e958aa3fdcf7d17589c05bbf3ff2cff078dadb66e7a37ae9d58678135200a0</code></dd></div>
+      <div><dt>Olyder engine revision</dt><dd><code>4b65e888c5b6e5bc3d137da1bbe07c3cdc146eb9</code></dd></div>
+      <div><dt>Baseline JSON SHA-256</dt><dd><code>ba696a020e14f0cf5f7b46d59fcd91457d4d783d1d61cdbd8da70a8e16ff5215</code></dd></div>
+      <div><dt>Retest JSON SHA-256</dt><dd><code>b0612092c101c699bcb39fe78f26f2883b56f63fda891e8c6d62d05262e9721a</code></dd></div>
+    </dl>
+
+    <h3 style="margin-top:18px">Reproduce from the repository root</h3>
+    <p>Use an environment where <code>python -m olyder --version</code> resolves to 0.5.0b2. Each replay generates new run IDs and saves JSON, HTML, and Markdown evidence in a new directory under <code>.olyder/proof-sprint/replays/</code>.</p>
+    <pre><code>python examples/proof-sprint/replay.py</code></pre>
+    <p>The acceptance contract, scenario assertions, and demo agent are in <code>examples/proof-sprint/</code>.</p>
+  </section>
+
+  <footer>Evidence generated by Olyder · Synthetic agency sample</footer>
+</main>
+</body>
+</html>

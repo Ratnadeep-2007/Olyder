@@ -61,22 +61,45 @@ def _checker_digest():
 
 
 def _repair_feedback(spec: Spec, verification: dict) -> str:
-    """Keep the legacy JSON string parseable by omitting whole records."""
+    """Keep the legacy JSON string parseable by omitting whole records.
+
+    Holdout check details (IDs, paths, requirements, evidence excerpts) are
+    never exposed to the builder; only count and non-sensitive category labels
+    are included so the builder must generalize beyond public examples.
+    """
     failures = [check for check in verification["checks"] if check["status"] == "fail"]
     declared_checks = {check["id"]: check for check in spec.checks}
+    public_failures = [
+        check for check in failures
+        if check.get("visibility", declared_checks.get(check["id"], {}).get("visibility", "public")) != "holdout"
+    ]
+    holdout_failures = [
+        check for check in failures
+        if check.get("visibility", declared_checks.get(check["id"], {}).get("visibility", "public")) == "holdout"
+    ]
     requirement_ids: dict[str, list[str]] = {}
     for identifier, requirement in verification["requirement_coverage"].items():
         for check_id in requirement["check_ids"]:
             requirement_ids.setdefault(check_id, []).append(identifier)
 
-    payload = {
+    payload: dict = {
         "repair": [],
         "rule": "Do not weaken requirements or tests",
         "total_failures": len(failures),
-        "omitted_failures": len(failures),
+        "omitted_failures": len(public_failures),
     }
+    if holdout_failures:
+        payload["holdout_failures"] = len(holdout_failures)
+        payload["holdout_categories"] = sorted({
+            declared_checks.get(check["id"], {}).get("category") or check.get("category") or "general"
+            for check in holdout_failures
+        })
+        payload["holdout_hint"] = (
+            "One or more hidden holdout checks failed (details withheld). "
+            "Generalize your solution beyond the public examples."
+        )
     encoded = json.dumps(payload)
-    for result in failures:
+    for result in public_failures:
         check_id = result["id"]
         declared = declared_checks[check_id]
         payload["repair"].append(redact_values({

@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "goal": "Export every invoice to CSV with the agreed headers and amounts in paise.",
+  "requirements": [
+    {"id": "headers", "text": "The CSV columns are invoice_id and amount_paise, in that order.", "acceptance_check_ids": ["csv-headers"]},
+    {"id": "invoices", "text": "Each supplied invoice appears once, in input order.", "acceptance_check_ids": ["csv-rows"]},
+    {"id": "amounts", "text": "Each amount is preserved, and the two exported sample amounts sum to 32500 paise.", "acceptance_check_ids": ["csv-total"]}
+  ],
+  "protected_paths": ["test_invoice_csv.py"],
+  "checks": [
+    {"id": "csv-headers", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_invoice_csv.InvoiceCsvTests.test_headers"], "timeout": 15},
+    {"id": "csv-rows", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_invoice_csv.InvoiceCsvTests.test_rows"], "timeout": 15},
+    {"id": "csv-total", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_invoice_csv.InvoiceCsvTests.test_total"], "timeout": 15}
+  ],
+  "limits": {"max_seconds": 60}
+}

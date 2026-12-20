@@ -23,7 +23,81 @@ TRUSTED_PYTEST_CONFIG = (
     "setup.cfg",
     "conftest.py",
 )
+NESTED_PYTEST_CONFIG = frozenset({
+    "pytest.toml",
+    ".pytest.toml",
+    "pytest.ini",
+    ".pytest.ini",
+    "conftest.py",
+})
+_IGNORED_SCAN_DIRS = frozenset({
+    ".git", ".olyder", ".venv", ".wheel-smoke", "__pycache__",
+    ".pytest_cache", "node_modules", ".mypy_cache", ".ruff_cache",
+})
 _PYTEST_EXECUTABLES = frozenset({"pytest", "pytest.exe", "py.test", "py.test.exe"})
+
+
+def is_pytest_config_path(name: str) -> bool:
+    return name.replace("\\", "/").rsplit("/", 1)[-1].casefold() in NESTED_PYTEST_CONFIG
+
+
+def is_remote_security_config(cfg: str) -> bool:
+    return cfg == "auto" or cfg.startswith(("p/", "r/", "http://", "https://"))
+
+
+def _local_security_config(root: Path, check: dict) -> Path | None:
+    if check.get("type") != "security":
+        return None
+    cfg = check.get("config")
+    if not isinstance(cfg, str) or not cfg or is_remote_security_config(cfg):
+        return None
+    candidate = safe_path(root, cfg)
+    return candidate if candidate.exists() or candidate.is_symlink() else None
+
+
+def _holdout_command_assets(root: Path, check: dict) -> list[Path]:
+    """Protect any existing relative script/module referenced by a holdout command."""
+    if check.get("type") != "command" or check.get("visibility", "public") != "holdout":
+        return []
+    assets: list[Path] = []
+    args = check.get("argv", [])[1:]
+    idx = 0
+    while idx < len(args):
+        arg = args[idx]
+        if arg == "-c":
+            break
+        if arg.startswith("-"):
+            idx += 1
+            continue
+        reference = arg.split("::", 1)[0]
+        idx += 1
+        if not reference or Path(reference).is_absolute():
+            continue
+        try:
+            candidate = safe_path(root, reference)
+        except ValueError:
+            continue
+        if candidate.exists() or candidate.is_symlink():
+            assets.append(candidate)
+            continue
+        if "/" not in reference and "\\" not in reference and not reference.endswith((".py", ".js", ".sh")):
+            parts = reference.split(".")
+            if all(part.isidentifier() for part in parts):
+                found = False
+                for length in range(len(parts), 0, -1):
+                    module = Path(*parts[:length])
+                    for rel in (module.with_suffix(".py"), module / "__init__.py"):
+                        try:
+                            mod_path = safe_path(root, rel.as_posix())
+                        except ValueError:
+                            continue
+                        if mod_path.exists() or mod_path.is_symlink():
+                            assets.append(mod_path)
+                            found = True
+                            break
+                    if found:
+                        break
+    return assets
 
 
 def _explicit_pytest(check: dict) -> bool:
@@ -81,8 +155,14 @@ def protected_paths(spec: Spec) -> list[Path]:
             candidates.add(path)
     candidates.update(path for path in root.iterdir() if root_test_asset(path.name))
     for check in spec.checks:
+        if check["type"] == "security":
+            cfg_path = _local_security_config(root, check)
+            if cfg_path is not None:
+                candidates.add(cfg_path)
+            continue
         if check["type"] != "command":
             continue
+        candidates.update(_holdout_command_assets(root, check))
         for arg in check["argv"]:
             if not _test_like(arg):
                 continue
@@ -93,10 +173,17 @@ def protected_paths(spec: Spec) -> list[Path]:
                 candidates.add(candidate)
     for value in spec.raw.get("protected_paths", []):
         candidates.add(safe_path(root, value))
-    for name in trusted_pytest_config(spec):
-        candidate = root / name
-        if candidate.exists() or candidate.is_symlink():
-            candidates.add(candidate)
+    if trusted_pytest_config(spec):
+        for name in TRUSTED_PYTEST_CONFIG:
+            candidate = root / name
+            if candidate.exists() or candidate.is_symlink():
+                candidates.add(candidate)
+        for directory, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = [d for d in dirs if d.casefold() not in _IGNORED_SCAN_DIRS]
+            parent = Path(directory)
+            for fname in files:
+                if fname.casefold() in NESTED_PYTEST_CONFIG:
+                    candidates.add(parent / fname)
     return sorted(candidates, key=str)
 
 

@@ -50,6 +50,47 @@ TASK_TOOLS = [{
 } for name, keys in _TASK_ARGS.items()]
 
 
+def _redact_holdout_view(view: dict) -> dict:
+    """Strip holdout check IDs, coverage, paths, and details from MCP agent responses."""
+    run_result = view.get("result")
+    if not isinstance(run_result, dict) or not isinstance(run_result.get("checks"), list):
+        return view
+    holdout_ids = {
+        c.get("id") for c in run_result["checks"]
+        if isinstance(c, dict) and c.get("visibility") == "holdout"
+    }
+    if not holdout_ids:
+        return view
+    safe_result = {
+        **run_result,
+        "checks": [
+            {
+                "id": "holdout-redacted",
+                "status": c.get("status"),
+                "type": c.get("type"),
+                "visibility": "holdout",
+                **({"category": c["category"]} if "category" in c else {}),
+                "details": "Hidden holdout check (details withheld)",
+            }
+            if isinstance(c, dict) and c.get("visibility") == "holdout"
+            else c
+            for c in run_result["checks"]
+        ],
+    }
+    if isinstance(safe_result.get("selected_checks"), list):
+        safe_result["selected_checks"] = [
+            cid for cid in safe_result["selected_checks"] if cid not in holdout_ids
+        ]
+    if isinstance(safe_result.get("requirement_coverage"), dict):
+        safe_result["requirement_coverage"] = {
+            rid: entry for rid, entry in safe_result["requirement_coverage"].items()
+            if not (isinstance(entry, dict) and set(entry.get("check_ids", [])) & holdout_ids)
+        }
+    safe_result.pop("paths", None)
+    safe_result.pop("report_sha256", None)
+    return {**view, "result": safe_result}
+
+
 def _task_tool(name, arguments, workspace, binding, controller_key, permissions):
     from . import communication, coordination
     from .state import StateError
@@ -77,7 +118,7 @@ def _task_tool(name, arguments, workspace, binding, controller_key, permissions)
                 if controller_key is not None and result["phase"] == "submitted":
                     result = coordination.verify_task(workspace, run_id, controller_key=controller_key,
                                                       permissions=permissions)
-        encoded = json.dumps(redact_values(result), ensure_ascii=False)
+        encoded = json.dumps(redact_values(_redact_holdout_view(result)), ensure_ascii=False)
         if len(encoded.encode("utf-8")) > MAX_MCP_FRAME_BYTES // 2:
             raise communication.CommunicationError("Task response exceeds the MCP bound; use the local CLI")
         return {"content": [{"type": "text", "text": encoded}], "isError": False}

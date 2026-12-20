@@ -16,7 +16,7 @@ import stat
 from pathlib import Path
 
 from .config import safe_path
-from .integrity import _test_like, protected_paths, root_test_asset, trusted_pytest_config
+from .integrity import _test_like, is_pytest_config_path, protected_paths, root_test_asset, trusted_pytest_config
 
 IGNORE = {'.git', '.olyder', '.venv', '.wheel-smoke', '__pycache__',
           '.pytest_cache', 'node_modules', '.mypy_cache', '.ruff_cache'}
@@ -211,11 +211,11 @@ class ProtectedWorkspace:
 
     @staticmethod
     def _pytest_hook(name):
-        return name.rsplit('/', 1)[-1].casefold() == 'conftest.py'
+        return is_pytest_config_path(name)
 
     def is_protected(self, name):
         normalized=name.casefold()
-        return (self.pytest_protection and self._pytest_hook(name)) or any(
+        return (self.pytest_protection and is_pytest_config_path(name)) or any(
             normalized == p.casefold() or normalized.startswith(p.casefold()+'/') for p in self.protected
         )
 

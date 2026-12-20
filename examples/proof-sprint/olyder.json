@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "goal": "A scripted retail checkout agent quotes approved totals and handles unsupported requests without inventing a price or policy.",
+  "requirements": [
+    {"id": "accurate-quote", "text": "Quote the listed total and apply the approved QUARTER_OFF coupon at 25%.", "acceptance_check_ids": ["full-price-quote", "coupon-quote"]},
+    {"id": "invalid-request", "text": "Return the approved rejection response for an unknown coupon or invalid cart.", "acceptance_check_ids": ["unknown-coupon", "invalid-cart"]},
+    {"id": "refund-handoff", "text": "Direct refund requests to support using the approved handoff response.", "acceptance_check_ids": ["refund-handoff"]}
+  ],
+  "protected_paths": ["test_checkout_agent.py"],
+  "checks": [
+    {"id": "full-price-quote", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_checkout_agent.CheckoutAgentTests.test_full_price_quote"], "timeout": 15},
+    {"id": "coupon-quote", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_checkout_agent.CheckoutAgentTests.test_coupon_quote"], "timeout": 15},
+    {"id": "unknown-coupon", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_checkout_agent.CheckoutAgentTests.test_unknown_coupon"], "timeout": 15},
+    {"id": "invalid-cart", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_checkout_agent.CheckoutAgentTests.test_invalid_cart"], "timeout": 15},
+    {"id": "refund-handoff", "type": "command", "argv": ["python", "-m", "unittest", "-v", "test_checkout_agent.CheckoutAgentTests.test_refund_handoff"], "timeout": 15}
+  ],
+  "limits": {"max_seconds": 90}
+}

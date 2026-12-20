@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import ipaddress
+import json
 import os
 import re
+import shutil
 import tempfile
 import time
 from dataclasses import asdict, dataclass
@@ -225,11 +227,157 @@ def _run_browser(check: dict, _root: Path, options: _CheckOptions) -> tuple[bool
             browser.close()
 
 
+def _build_security_argv(check: dict) -> tuple[str, list[str]]:
+    tool = check["tool"]
+    exe = check.get("executable") or tool
+    target = check.get("target", ".")
+    if tool == "gitleaks":
+        return exe, [exe, "detect", "--source", target, "--no-banner", "--no-git",
+                     "--redact", "--report-format", "json", "--report-path", "-"]
+    if tool == "osv-scanner":
+        argv = [exe, "scan", "source", "--format", "json"]
+        if check.get("offline"):
+            argv.append("--offline")
+        argv.append(target)
+        return exe, argv
+    if tool == "semgrep":
+        cfg = check.get("config", "auto")
+        return exe, [exe, "scan", "--config", cfg, "--json", "--quiet", target]
+    raise ConfigError(f"Unsupported security scanner: {tool}")
+
+
+def _parse_security_findings(tool: str, raw: str) -> list[dict]:
+    text = raw.strip()
+    if not text:
+        raise RuntimeError(f"Malformed security scanner output from {tool}: empty output")
+    try:
+        payload = json.loads(text)
+    except ValueError as exc:
+        raise RuntimeError(f"Malformed security scanner output from {tool}: invalid JSON") from exc
+    findings: list[dict] = []
+    if tool == "gitleaks":
+        if payload is None:
+            return []
+        if not isinstance(payload, list):
+            raise RuntimeError("Malformed security scanner output from gitleaks: expected JSON array")
+        for item in payload:
+            if not isinstance(item, dict):
+                raise RuntimeError("Malformed security scanner output from gitleaks: expected object item")
+            findings.append({
+                "rule_id": str(item.get("RuleID", "unknown"))[:100],
+                "path": str(item.get("File", ""))[:240],
+                "line": item.get("StartLine"),
+                "severity": "HIGH",
+                "message": redact(str(item.get("Description", "Secret detected")))[:200],
+            })
+        return findings
+    if tool == "osv-scanner":
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+            raise RuntimeError("Malformed security scanner output from osv-scanner: expected results list")
+        for entry in payload["results"]:
+            if not isinstance(entry, dict):
+                raise RuntimeError("Malformed security scanner output from osv-scanner: invalid result entry")
+            source_path = str((entry.get("source") or {}).get("path", ""))[:240]
+            packages = entry.get("packages", [])
+            if not isinstance(packages, list):
+                raise RuntimeError("Malformed security scanner output from osv-scanner: invalid packages list")
+            for pkg in packages:
+                if not isinstance(pkg, dict):
+                    raise RuntimeError("Malformed security scanner output from osv-scanner: invalid package entry")
+                pkg_meta = pkg.get("package") or {}
+                pkg_label = f"{pkg_meta.get('name', 'unknown')}@{pkg_meta.get('version', '?')}"
+                vulns = pkg.get("vulnerabilities", [])
+                if not isinstance(vulns, list):
+                    raise RuntimeError("Malformed security scanner output from osv-scanner: invalid vulnerabilities list")
+                for vuln in vulns:
+                    if not isinstance(vuln, dict):
+                        raise RuntimeError("Malformed security scanner output from osv-scanner: invalid vulnerability")
+                    findings.append({
+                        "rule_id": str(vuln.get("id", "unknown"))[:100],
+                        "path": source_path,
+                        "line": None,
+                        "severity": "HIGH",
+                        "message": redact(f"{pkg_label}: {vuln.get('summary', 'Vulnerability reported')}")[:200],
+                    })
+        return findings
+    if tool == "semgrep":
+        if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
+            raise RuntimeError("Malformed security scanner output from semgrep: expected results list")
+        for item in payload["results"]:
+            if not isinstance(item, dict):
+                raise RuntimeError("Malformed security scanner output from semgrep: invalid result entry")
+            extra = item.get("extra") if isinstance(item.get("extra"), dict) else {}
+            start = item.get("start") if isinstance(item.get("start"), dict) else {}
+            findings.append({
+                "rule_id": str(item.get("check_id", "unknown"))[:100],
+                "path": str(item.get("path", ""))[:240],
+                "line": start.get("line"),
+                "severity": str(extra.get("severity", "WARNING"))[:32],
+                "message": redact(str(extra.get("message", "Finding reported")))[:200],
+            })
+        return findings
+    raise ConfigError(f"Unsupported security scanner: {tool}")
+
+
+def _run_security(check: dict, root: Path, options: _CheckOptions) -> tuple[bool, str]:
+    from .integrity import is_remote_security_config
+
+    if not options.allow_exec:
+        raise PermissionError("Security scanner checks disabled; pass --allow-exec after reviewing spec")
+    tool = check["tool"]
+    if tool == "osv-scanner" and not check.get("offline") and not options.allow_network:
+        raise PermissionError("osv-scanner requires --allow-network unless offline=true")
+    if tool == "semgrep" and is_remote_security_config(check.get("config", "auto")) and not options.allow_network:
+        raise PermissionError("Remote semgrep config requires --allow-network; supply a local rule file or grant network")
+    exe, command = _build_security_argv(check)
+    from .control import current
+    control = current.get()
+    use_docker = options.sandbox == "docker"
+    if not use_docker and not Path(exe).is_file() and shutil.which(exe) is None:
+        raise RuntimeError(f"Security scanner unavailable: {tool} ({exe})")
+    timeout = min(300, max(1, int(check.get("timeout", 60))))
+    if options.deadline is not None:
+        timeout = min(timeout, max(0.01, options.deadline - time.monotonic()))
+    try:
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as captured:
+            if control and control.check_backend is not None:
+                command = control.check_backend.prepare(command, root, writable=False)
+            elif options.sandbox == "docker":
+                command = docker_argv(command, root, image=options.docker_image, writable=False)
+            elif options.sandbox != "host":
+                raise ExecutionError("Unknown execution isolation mode")
+            try:
+                outcome = managed_run(command, cwd=root, stdout=captured, timeout=timeout)
+            except FileNotFoundError as exc:
+                raise RuntimeError(f"Security scanner unavailable: {tool}") from exc
+            captured.seek(0)
+            raw = captured.read(2_000_001)
+            if len(raw) > 2_000_000:
+                raise RuntimeError(f"Security scanner output exceeded bound: {tool}")
+    except ExecutionError as exc:
+        raise PermissionError(str(exc)) from exc
+    if outcome.timed_out:
+        raise RuntimeError(f"Security scanner timed out after {timeout:.2f}s: {tool}")
+    if outcome.returncode not in (0, 1):
+        raise RuntimeError(f"Security scanner {tool} failed with exit {outcome.returncode}")
+    findings = _parse_security_findings(tool, raw)
+    max_findings = check.get("max_findings", 0)
+    passed = len(findings) <= max_findings
+    summary = {
+        "tool": tool,
+        "finding_count": len(findings),
+        "max_findings": max_findings,
+        "findings": findings[:20],
+    }
+    return passed, redact(json.dumps(summary, ensure_ascii=False))
+
+
 _BUILTIN_CHECKS = {
     "file": _run_file,
     "command": _run_command,
     "http": _run_http,
     "browser": _run_browser,
+    "security": _run_security,
 }
 
 

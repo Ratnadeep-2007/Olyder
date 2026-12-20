@@ -3,9 +3,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
+
+_SECURITY_TOOLS = frozenset({"gitleaks", "osv-scanner", "semgrep"})
+_CATEGORY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 
 class ConfigError(ValueError):
@@ -55,7 +59,11 @@ def load_spec(path: str | Path) -> Spec:
         ids.add(c["id"])
         kind = c.get("type")
         if not is_registered_check(kind):
-            raise ConfigError(f"Check {c['id']}: type must be file, command, http or browser")
+            raise ConfigError(f"Check {c['id']}: type must be file, command, http, browser or security")
+        if "visibility" in c and c["visibility"] not in ("public", "holdout"):
+            raise ConfigError(f"Check {c['id']}: visibility must be 'public' or 'holdout'")
+        if "category" in c and (not isinstance(c["category"], str) or not _CATEGORY_RE.fullmatch(c["category"])):
+            raise ConfigError(f"Check {c['id']}: category must be a simple identifier (1-64 chars)")
         if kind == "command":
             argv = c.get("argv")
             if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
@@ -67,10 +75,31 @@ def load_spec(path: str | Path) -> Spec:
                 raise ConfigError(f"Check {c['id']}: exists must be boolean")
         if "contains" in c and not isinstance(c["contains"], str):
             raise ConfigError(f"Check {c['id']}: contains must be a string")
-        if kind in ("command", "http", "browser"):
+        if kind in ("command", "http", "browser", "security"):
             timeout = c.get("timeout", 60)
             if type(timeout) is not int or not 1 <= timeout <= 300:
                 raise ConfigError(f"Check {c['id']}: timeout must be an integer from 1 to 300")
+        if kind == "security":
+            tool = c.get("tool")
+            if tool not in _SECURITY_TOOLS:
+                raise ConfigError(f"Check {c['id']}: security tool must be one of {sorted(_SECURITY_TOOLS)}")
+            target = c.get("target", ".")
+            if not isinstance(target, str) or not target.strip():
+                raise ConfigError(f"Check {c['id']}: security target must be a relative path string")
+            safe_path(file.parent, target)
+            max_findings = c.get("max_findings", 0)
+            if type(max_findings) is not int or max_findings < 0:
+                raise ConfigError(f"Check {c['id']}: max_findings must be a non-negative integer")
+            if "executable" in c and (not isinstance(c["executable"], str) or not c["executable"].strip() or "\x00" in c["executable"]):
+                raise ConfigError(f"Check {c['id']}: executable must be a nonempty string")
+            if "offline" in c and type(c["offline"]) is not bool:
+                raise ConfigError(f"Check {c['id']}: offline must be boolean")
+            if "config" in c:
+                cfg = c["config"]
+                if not isinstance(cfg, str) or not cfg.strip() or "\x00" in cfg:
+                    raise ConfigError(f"Check {c['id']}: security config must be a nonempty string")
+                if cfg != "auto" and not cfg.startswith(("p/", "r/", "http://", "https://")):
+                    safe_path(file.parent, cfg)
         if kind == "command" and "exit_code" in c and (type(c["exit_code"]) is not int or not 0 <= c["exit_code"] <= 255):
             raise ConfigError(f"Check {c['id']}: exit_code must be an integer from 0 to 255")
         if kind in ("http", "browser"):

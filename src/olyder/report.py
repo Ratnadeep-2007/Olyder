@@ -32,7 +32,8 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
     checks = report.get("checks", [])
     md = ["# Olyder Verification Report", "", f"**Goal:** {_md(report.get('goal',''))}", f"**Status:** {report.get('status','unknown')}", f"**Spec SHA-256:** `{report.get('spec_sha256','')}`", f"**Attempts:** {report.get('attempts',0)}", "", "## Acceptance checks", ""]
     for c in checks:
-        md.append(f"- **{_md(c['id'])}** — {c['status'].upper()} ({_md(c['type'])}, {c['duration_ms']}ms): {_md(c['details'].replace(chr(10), ' ')[:400])}")
+        label = " [HOLDOUT]" if c.get("visibility") == "holdout" else ""
+        md.append(f"- **{_md(c['id'])}**{label} — {c['status'].upper()} ({_md(c['type'])}, {c['duration_ms']}ms): {_md(c['details'].replace(chr(10), ' ')[:400])}")
     md.extend(["", "## Objective metrics", "", "```json", json.dumps(report.get("metrics", {}), indent=2), "```", "", "## Verification", "", _md(report.get("verifier_note", "Not requested")), "", "## Budget", "", "```json", json.dumps(report.get("budget", {}), indent=2), "```", "", "## External evidence", ""])
     for src in report.get("sources", []):
         md.append(f"- {src['url']} — {src['status']} ({src.get('reason','')})")
@@ -46,7 +47,12 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
     md.extend(["", "## Acceptance and policy evidence", "", "```json", json.dumps(metadata, indent=2), "```"])
     md_path.write_text("\n".join(line.rstrip() for line in md) + "\n", encoding="utf-8")
     e = html.escape
-    rows = "\n".join(f"<tr><td>{e(str(c['id']))}</td><td class='{e(c['status'])}'>{e(c['status'])}</td><td>{e(str(c['type']))}</td><td>{e(str(c['duration_ms']))} ms</td><td><pre>{e(str(c['details']))}</pre></td></tr>" for c in checks)
+    rows = "\n".join(
+        f"<tr><td>{e(str(c['id']))}{' <small>[holdout]</small>' if c.get('visibility') == 'holdout' else ''}</td>"
+        f"<td class='{e(c['status'])}'>{e(c['status'])}</td><td>{e(str(c['type']))}</td>"
+        f"<td>{e(str(c['duration_ms']))} ms</td><td><pre>{e(str(c['details']))}</pre></td></tr>"
+        for c in checks
+    )
     metrics_text = e(json.dumps(report.get("metrics", {}), indent=2))
     source_rows = "".join(f"<li>{e(s['url'])}: {e(s['status'])}</li>" for s in report.get("sources", []))
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Olyder Verification Report</title><style>
