@@ -4,6 +4,7 @@ import textwrap
 
 import pytest
 
+from olyder import sdk
 from olyder.sdk import run, Permissions
 
 
@@ -110,6 +111,51 @@ def test_required_critic_cannot_be_silently_skipped(tmp_path):
     result=run(project(tmp_path,budget={'max_cost_usd':'1','builder_upper_bound_usd':'0.5'}),
         permissions=Permissions(allow_exec=True,execute_builder=True,unsafe_host=True),use_ai=True)
     assert result['status'] != 'passed'
+
+
+def test_changed_verification_inputs_block_before_critic(tmp_path, monkeypatch):
+    verify_once = sdk.verify_once
+    reviews = []
+
+    def verify_then_change_input(spec, **options):
+        result = verify_once(spec, **options)
+        assert result['status'] == 'passed'
+        (spec.root / 'answer.py').write_text('answer = 43')
+        return result
+
+    def record_review(*args, **kwargs):
+        reviews.append(True)
+        return 'reviewed', []
+
+    monkeypatch.setattr(sdk, 'verify_once', verify_then_change_input)
+    monkeypatch.setattr(sdk, '_independent_review', record_review)
+    result = run(project(tmp_path), use_ai=True,
+                 permissions=Permissions(allow_exec=True, execute_builder=True, unsafe_host=True))
+
+    assert result['stop_reason'] == 'integrity_violation'
+    assert not reviews
+    assert (tmp_path / 'answer.py').read_text() == 'answer = 0'
+
+
+def test_proposal_changed_after_verified_checkpoint_is_not_applied(tmp_path, monkeypatch):
+    update = sdk.RunStore.update
+
+    def update_then_change_proposal(store, run_id, revision, changes):
+        state = update(store, run_id, revision, changes)
+        if changes.get('phase') == 'verified':
+            builder = store.path(run_id) / 'workspace' / 'builder'
+            (builder / 'answer.py').write_text('answer = 43')
+        return state
+
+    monkeypatch.setattr(sdk.RunStore, 'update', update_then_change_proposal)
+    result = run(project(tmp_path), permissions=Permissions(allow_exec=True, execute_builder=True, unsafe_host=True))
+
+    assert result['status'] == 'blocked'
+    assert result['stop_reason'] == 'integrity_violation'
+    assert (tmp_path / 'answer.py').read_text() == 'answer = 0'
+    state = sdk.RunStore(tmp_path / '.olyder' / 'runs').read(result['run_id'])
+    assert isinstance(state['proposal_digest'], str)
+    assert state['proposal_digest'] == result['history'][-1]['proposal_digest']
 
 
 def test_live_agent_event_metadata_is_private(tmp_path):

@@ -31,7 +31,7 @@ from .quota import Budget, QuotaExceeded
 from .report import save_report
 from .research import collect
 from .state import RunStore
-from .workspace import ProtectedWorkspace, WorkspaceViolation, directories, file_modes, tree
+from .workspace import ProtectedWorkspace, WorkspaceViolation, input_digest, snapshot
 
 
 MAX_REPAIR_FEEDBACK_CHARS = 8000
@@ -149,29 +149,32 @@ def _execute(adapter, backend, workspace, prompt, timeout):
     return usage, None
 
 
-def _prepare_harness(workspace, backend):
+def _prepare_harness(workspace, backend, expected_input):
     root = workspace.harness()
     preparation = getattr(backend, "prepare_detached", None)
     if preparation:
         preparation(root, writable=False)
-    files = tree(root)
-    return root, (files, file_modes(root, files), directories(root))
+    inputs = snapshot(root)
+    if inputs != expected_input:
+        raise WorkspaceViolation('Harness does not match submitted revision')
+    return root, inputs
 
 
 def _validate_harness(workspace, root, inputs, spec):
     if _digest(spec.path) != spec.digest:
         raise WorkspaceViolation("Original contract changed during verification")
-    workspace.validate()
+    if workspace.verification_inputs() != inputs:
+        raise WorkspaceViolation('Proposal changed during verification')
     files, modes, dirs = inputs
-    actual = tree(root)
+    actual, actual_modes, actual_dirs = snapshot(root)
     if ({name: value for name, value in files.items() if workspace.is_protected(name)}
             != {name: value for name, value in actual.items() if workspace.is_protected(name)}):
         raise WorkspaceViolation("Trusted acceptance assets changed during verification")
     if any(actual.get(name) != value for name, value in files.items()):
         raise WorkspaceViolation("Verifier modified implementation inputs; proposal was not verified unchanged")
-    if file_modes(root, files) != modes:
+    if any(actual_modes[name] != mode for name, mode in modes.items()):
         raise WorkspaceViolation("Verifier modified input file permissions")
-    if not dirs <= directories(root):
+    if not dirs <= actual_dirs:
         raise WorkspaceViolation("Verifier removed input directories")
 
 
@@ -290,12 +293,14 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                             max(.01,min(180,deadline-time.monotonic()-policy.final_seconds)))
                     finally:
                         account.settle(ticket,usage)
-                        checkpoint('builder_completed',proposal_digest=tree(workspace.builder))
+                        checkpoint('builder_completed',proposal_digest=input_digest(workspace.verification_inputs()))
                     cap=limits.get('max_agent_tokens')
                     if cap is not None and (not usage or not usage.get('usage_complete') or
                         sum(o.get('observed_tokens') or 0 for o in account.observations if o['role']=='builder')>cap):
                         builder_stop='agent_token_soft_cap'
-                root, inputs = _prepare_harness(workspace, control.check_backend)
+                expected_input = workspace.verification_inputs()
+                proposal_digest = input_digest(expected_input)
+                root, inputs = _prepare_harness(workspace, control.check_backend, expected_input)
                 verification_spec=Spec(contract,root,copy.deepcopy(spec.raw),spec.digest)
                 # Preserve relative checks; absolute interpreter argv[0] is allowed.
                 for check in verification_spec.checks:
@@ -303,12 +308,13 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         for arg in check['argv'][1:]:
                             if Path(arg).is_absolute():
                                 raise WorkspaceViolation('Protected checks require relative asset arguments')
-                checkpoint('verifying',attempt=number,proposal_digest=tree(workspace.builder))
+                checkpoint('verifying',attempt=number,proposal_digest=proposal_digest)
                 critic_ticket=None
                 request_critic=False
                 observations_start=len(control.model_observations)
                 try:
-                    proposed_tree=tree(workspace.builder)
+                    proposed_tree={name: digest for name, digest in inputs[0].items()
+                                   if not workspace.is_protected(name)}
                     changed={n for n in proposed_tree.keys()|previous_tree.keys() if proposed_tree.get(n)!=previous_tree.get(n)}
                     selected=None; selection_reason='full_suite_default'
                     if spec.raw.get('incremental') is True and number>1 and not request_critic:
@@ -329,17 +335,17 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         control.check()
                         _validate_harness(workspace, root, inputs, spec)
                         # Rebuild from the same proposal so intermediate outputs cannot enter the final suite.
-                        root, final_inputs = _prepare_harness(workspace, control.check_backend)
-                        if final_inputs != inputs:
-                            raise WorkspaceViolation("Final harness inputs differ from the intermediate attempt")
+                        root, inputs = _prepare_harness(workspace, control.check_backend, expected_input)
                         verification_spec = Spec(contract, root, copy.deepcopy(spec.raw), spec.digest)
                         selections[-1]['final_full_suite']=[c['id'] for c in spec.checks]
                         item=verify_once(verification_spec,allow_exec=permissions.allow_exec,
                             allow_network=permissions.allow_network,budget=token_budget,
                             deadline=deadline,source_evidence=sources,sandbox=backend if backend in ('host','docker') else 'host',
-                            docker_image=docker_image)
+                            docker_image=docker_image,trace_dir=Path(trace_dir) if trace_dir else None)
                         test_ms+=item['metrics']['total_check_duration_ms']
                         executed_count+=item['metrics']['executed_checks']
+                    control.check()
+                    _validate_harness(workspace, root, inputs, spec)
                     if use_ai and not builder_stop:
                         if item['status']=='passed':
                             try:
@@ -364,18 +370,19 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     if critic_ticket:
                         observed=control.model_observations[observations_start:]
                         account.settle(critic_ticket,observed[-1] if observed else None)
-                control.check()
-                _validate_harness(workspace, root, inputs, spec)
+                if critic_ticket:
+                    control.check()
+                    _validate_harness(workspace, root, inputs, spec)
                 # An omitted check keeps its last observation until it runs again.
                 observed_before = [previous[c["id"]] for c in item["checks"] if c["id"] in previous]
                 delta = progress(observed_before, item["checks"])
                 delta.update(changed_files=sorted(changed),failure_signature=hashlib.sha256(
                     json.dumps([(c['id'],c['status'],redact(c['details'])) for c in item['checks'] if c['status']!='pass'],sort_keys=True).encode()).hexdigest())
-                history=result['history']+[{'number':number,'status':item['status'],
+                history=result['history']+[{'number':number,'status':item['status'], 'proposal_digest':proposal_digest,
                     'checks':item['checks'],'progress_delta':delta,'code_diff_hash':hashlib.sha256(
                         json.dumps(proposed_tree,sort_keys=True).encode()).hexdigest()}]
                 result.update(item,history=history)
-                checkpoint('verified',result=result,proposal_digest=tree(workspace.builder))
+                checkpoint('verified',result=result,proposal_digest=proposal_digest)
                 if builder_stop:
                     result.update(status='blocked',stop_reason=builder_stop)
                     break
@@ -383,7 +390,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     if apply and permissions.execute_builder:
                         control.check()
                         application_status='partial_or_failed'
-                        workspace.apply()
+                        workspace.apply(expected_digest=proposal_digest)
                         application_status='complete'
                         control.check()
                     result['stop_reason']='acceptance_passed'
@@ -474,32 +481,20 @@ def money_zero(value):
 def _verify_saved_proposal(saved, contract_spec, permissions, control, *,
                            isolation, image, expected_input=None):
     """Run the shared verifier against a frozen oracle and a detached proposal."""
-    root = saved.harness()
-    spec = Spec(contract_spec.path, root, contract_spec.raw, contract_spec.digest)
-    for check in spec.checks:
-        if check["type"] == "command" and any(Path(arg).is_absolute() for arg in check["argv"][1:]):
-            raise WorkspaceViolation("Protected checks require relative asset arguments")
-    input_before = tree(root)
-    modes_before = file_modes(root, input_before)
-    dirs_before = directories(root)
-    if expected_input is not None and (input_before, modes_before, dirs_before) != expected_input:
-        raise WorkspaceViolation("Harness does not match submitted revision")
+    expected_input = saved.verification_inputs() if expected_input is None else expected_input
     control.check_backend = get_backend("docker", image=image) if isolation == "docker" else get_backend("host")
     with activate(control):
         control.check()
-        preparation = getattr(control.check_backend, "prepare_detached", None)
-        if preparation:
-            preparation(root, writable=False)
+        root, inputs = _prepare_harness(saved, control.check_backend, expected_input)
+        spec = Spec(contract_spec.path, root, contract_spec.raw, contract_spec.digest)
+        for check in spec.checks:
+            if check["type"] == "command" and any(Path(arg).is_absolute() for arg in check["argv"][1:]):
+                raise WorkspaceViolation("Protected checks require relative asset arguments")
         item = verify_once(spec, allow_exec=permissions.allow_exec,
                            allow_network=permissions.allow_network, sandbox=isolation,
                            docker_image=image, deadline=control.deadline)
         control.check()
-    saved.validate()
-    input_after = tree(root)
-    if any(input_after.get(name) != digest for name, digest in input_before.items()):
-        raise WorkspaceViolation("Verifier modified captured inputs")
-    if file_modes(root, input_before) != modes_before or not dirs_before <= directories(root):
-        raise WorkspaceViolation("Verifier modified captured input metadata")
+        _validate_harness(saved, root, inputs, spec)
     return item
 
 
@@ -531,7 +526,8 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
         saved=ProtectedWorkspace.reopen(store.path(run_id)/'workspace',state['manifest_sha256'])
         if saved.root.resolve()!=Path(workspace).resolve():
             raise WorkspaceViolation('Saved proposal belongs to another workspace')
-        if 'proposal_digest' not in state or tree(saved.builder)!=state['proposal_digest']:
+        expected_input = saved.verification_inputs()
+        if input_digest(expected_input) != state.get('proposal_digest'):
             raise WorkspaceViolation('Saved proposal changed')
         spec = load_spec(contract)
         permissions = permissions or Permissions()
@@ -543,7 +539,10 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
         control = RunControl(resumed_started + spec.raw.get("limits", {}).get("max_seconds", 600),
                              cancelled=lambda: store.read(run_id).get("cancel_requested", False))
         item = _verify_saved_proposal(saved, spec, permissions, control, isolation=isolation,
-                                      image=state.get("docker_image", "python:3.13-slim"))
+                                      image=state.get("docker_image", "python:3.13-slim"),
+                                      expected_input=expected_input)
+        if _digest(original) != state['spec_sha256']:
+            raise WorkspaceViolation('Original requirements changed during resumed verification')
         item.update(run_id=run_id,resumed_verification_only=True,replayed_builder=False,
                     verification_target='checkpointed_proposal',application_status='not_attempted',
                     accounting=state.get('accounting'),stop_reason='resume_verification')

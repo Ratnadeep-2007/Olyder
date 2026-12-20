@@ -14,6 +14,7 @@ import re
 import shutil
 import stat
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .config import safe_path
 from .integrity import _test_like, protected_paths, root_test_asset, trusted_pytest_config
@@ -114,6 +115,16 @@ def tree(root: Path, *, max_bytes=100_000_000, include_secrets=False) -> dict[st
 
 def file_modes(root, names):
     return {name:stat.S_IMODE((root/name).lstat().st_mode)&0o777 for name in names}
+
+
+def snapshot(root):
+    files = tree(root)
+    return files, file_modes(root, files), directories(root)
+
+
+def input_digest(inputs):
+    files, modes, dirs = inputs
+    return hashlib.sha256(json.dumps([files, modes, sorted(dirs)], sort_keys=True).encode()).hexdigest()
 
 
 def _copy(source, target, names):
@@ -238,6 +249,17 @@ class ProtectedWorkspace:
             raise WorkspaceViolation('Builder supplied protected or secret paths: '+', '.join(forbidden[:5]))
         return {name: digest for name, digest in proposed.items() if name not in self.builder_context}
 
+    def verification_inputs(self):
+        """Describe the exact inputs that a new verification harness should contain."""
+        proposal = self.validate()
+        trusted = {name: digest for name, digest in self.baseline.items() if self.is_protected(name)}
+        files = {**trusted, **proposal}
+        modes = {**{name: self.baseline_modes[name] for name in trusted}, **file_modes(self.builder, proposal)}
+        dirs = directories(self.builder) | {name for name in self.baseline_dirs if self.is_protected(name)}
+        dirs.update(parent.as_posix() for name in files.keys() | dirs
+                    for parent in Path(name).parents if parent != Path('.'))
+        return files, modes, dirs
+
     def harness(self):
         proposed = self.validate()
         # Resolved target is a fixed child of the run directory, never a task path.
@@ -253,8 +275,23 @@ class ProtectedWorkspace:
         self.expected_dirs=directories(self.verify_root)
         return self.verify_root
 
-    def apply(self):
-        proposed = self.validate()
+    def apply(self, *, expected_digest=None):
+        inputs = self.verification_inputs()
+        if expected_digest is not None and input_digest(inputs) != expected_digest:
+            raise WorkspaceViolation('Proposal no longer matches the verified digest; proposal not applied')
+        files, modes, dirs = inputs
+        proposed = {name: digest for name, digest in files.items() if not self.is_protected(name)}
+        proposed_modes = {name: modes[name] for name in proposed}
+        # Stage the verified bytes before making any change to the destination tree.
+        with TemporaryDirectory(prefix='apply-', dir=self.state) as folder:
+            staged = Path(folder)
+            _mkdirs(staged, dirs)
+            _copy(self.builder, staged, proposed)
+            if snapshot(staged) != (proposed, proposed_modes, dirs) or self.verification_inputs() != inputs:
+                raise WorkspaceViolation('Proposal changed while staging application')
+            self._apply_staged(staged, proposed, proposed_modes, dirs)
+
+    def _apply_staged(self, staged, proposed, proposed_modes, proposed_dirs):
         if tree(self.root) != self.baseline:
             raise WorkspaceViolation('Original workspace changed; proposal not applied')
         if file_modes(self.root,self.baseline)!=self.baseline_modes:
@@ -262,7 +299,6 @@ class ProtectedWorkspace:
         if directories(self.root)!=self.baseline_dirs:
             raise WorkspaceViolation('Original directories changed; proposal not applied')
         editable = {n for n in self.baseline if not self.is_protected(n) and not self.secret(n)}
-        proposed_dirs=directories(self.builder)
         obsolete=[n for n in self.baseline_dirs if n not in proposed_dirs and not self.is_protected(n) and
                   not any(p.casefold().startswith(n.casefold()+'/') for p in self.protected)]
         for name in obsolete:
@@ -294,7 +330,7 @@ class ProtectedWorkspace:
             if path.is_dir():
                 path.rmdir()
         _mkdirs(self.root,proposed_dirs)
-        _copy(self.builder, self.root, proposed)
+        _copy(staged, self.root, proposed)
         actual=tree(self.root)
         if {n:h for n,h in actual.items() if self.is_protected(n)} != {
                 n:h for n,h in self.baseline.items() if self.is_protected(n)}:
@@ -302,13 +338,9 @@ class ProtectedWorkspace:
         applied={n:h for n,h in actual.items() if not self.is_protected(n)}
         if applied!=proposed:
             raise WorkspaceViolation('Applied implementation does not match verified proposal')
-        if file_modes(self.root,proposed)!=file_modes(self.builder,proposed):
+        if file_modes(self.root,proposed)!=proposed_modes:
             raise WorkspaceViolation('Applied file permissions do not match verified proposal')
-        expected=getattr(self,'expected_dirs',None) if self.verify_root.exists() else None
-        if expected is None:
-            expected=proposed_dirs|{
-            n for n in self.baseline_dirs if self.is_protected(n)}
-        if directories(self.root)!=expected:
+        if directories(self.root)!=proposed_dirs:
             raise WorkspaceViolation('Applied directory tree does not match verified proposal')
 
     def evidence(self):

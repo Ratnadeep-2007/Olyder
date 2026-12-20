@@ -53,9 +53,41 @@ def test_uncertain_builder_is_never_replayed(tmp_path):
     assert result['stop_reason']=='uncertain_inflight_execution'
 
 
+@pytest.mark.parametrize('changed_after_checkpoint', [False, True])
+def test_resume_requires_the_checkpointed_proposal_snapshot(tmp_path, monkeypatch, changed_after_checkpoint):
+    spec = tmp_path / 'olyder.json'
+    (tmp_path / 'value').write_text('verified')
+    spec.write_text(json.dumps({'goal': 'Verify the stored value',
+                                'checks': [{'id': 'value', 'type': 'file', 'path': 'value'}]}))
+    first = run(spec)
+    assert first['status'] == 'passed'
+    store = RunStore(tmp_path / '.olyder' / 'runs')
+    builder = store.path(first['run_id']) / 'workspace' / 'builder'
+
+    if changed_after_checkpoint:
+        update = RunStore.update
+
+        def update_then_change_proposal(store, run_id, revision, changes):
+            result = update(store, run_id, revision, changes)
+            if changes.get('phase') == 'resume_started':
+                (builder / 'value').write_text('new unverified version')
+            return result
+
+        monkeypatch.setattr(RunStore, 'update', update_then_change_proposal)
+    else:
+        (builder / 'new-directory').mkdir()
+
+    result = resume(first['run_id'], tmp_path)
+
+    assert result['status'] == 'blocked'
+    assert result['stop_reason'] == 'resume_integrity_or_state'
+    assert (tmp_path / 'value').read_text() == 'verified'
+
+
 @pytest.mark.parametrize("regress", [False, True])
 def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tmp_path, regress, monkeypatch):
     phases = []
+    trace_dirs = []
     build_harness = sdk.ProtectedWorkspace.harness
     verify_once = sdk.verify_once
 
@@ -65,6 +97,7 @@ def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tm
 
     def record_verification(spec, **options):
         phases.append("subset" if options.get("only") else "full")
+        trace_dirs.append(options.get('trace_dir'))
         return verify_once(spec, **options)
 
     monkeypatch.setattr(sdk.ProtectedWorkspace, "harness", record_harness)
@@ -89,7 +122,9 @@ def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tm
     }
     spec = tmp_path / "olyder.json"
     spec.write_text(json.dumps(config))
-    result = run(spec, permissions=Permissions(allow_exec=True, execute_builder=True, unsafe_host=True))
+    trace_dir = tmp_path / '.olyder' / 'traces'
+    result = run(spec, permissions=Permissions(allow_exec=True, execute_builder=True, unsafe_host=True),
+                 trace_dir=trace_dir)
     assert result["attempts"] == 3
     assert result["history"][1]["progress_delta"]["regressions"] == []
     assert result["verification_selection"][1]["selected"] == ["answer"]
@@ -98,6 +133,7 @@ def test_incremental_subset_keeps_last_observed_pass_until_final_verification(tm
     assert result["status"] == ("failed" if regress else "passed")
     assert (tmp_path / "answer").read_text() == ("0" if regress else "3")
     assert phases == ["harness", "full", "harness", "subset", "harness", "subset", "harness", "full"]
+    assert trace_dirs == [trace_dir] * 4
 
 
 def test_full_final_suite_catches_unsound_declared_mapping(tmp_path):
