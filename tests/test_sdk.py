@@ -4,7 +4,7 @@ import textwrap
 
 import pytest
 
-from olyder.sdk import run, Permissions
+from olyder.sdk import run, resume, Permissions
 
 
 def project(tmp_path, code="from pathlib import Path;Path('answer.py').write_text('answer = 42')", **extra):
@@ -162,4 +162,38 @@ def test_strict_unknown_builder_blocks_paid_critic_but_keeps_test_evidence(tmp_p
     assert result['status']=='needs_review'
     assert result['checks'][0]['status']=='pass'
     assert result['independent_critic_status']=='budget_unavailable'
+
+
+def test_apply_refuses_proposal_mutated_during_verification(tmp_path):
+    # The check passes against the harness, then rewrites the builder proposal.
+    # The mutated revision was never verified, so apply must refuse it.
+    path=project(tmp_path)
+    config=json.loads(path.read_text())
+    config['checks'][0]['argv']=[sys.executable,'-c',
+        "from pathlib import Path;exec(open('tests/oracle.py').read());"
+        "Path('../builder/answer.py').write_text('answer = 99')"]
+    path.write_text(json.dumps(config))
+    result=run(path,permissions=Permissions(allow_exec=True,execute_builder=True,unsafe_host=True))
+    assert result['status']=='blocked'
+    assert result['stop_reason']=='integrity_violation'
+    assert (tmp_path/'answer.py').read_text()=='answer = 0'
+
+
+def test_verified_revision_is_recorded_and_resume_binds_to_it(tmp_path):
+    (tmp_path/'value').write_text('ok')
+    path=tmp_path/'olyder.json'
+    path.write_text(json.dumps({'goal':'ok','checks':[{'id':'file','type':'file','path':'value'}]}))
+    first=run(path)
+    assert first['status']=='passed'
+    assert first['verified_revision']==first['proposal_revision']
+    resumed=resume(first['run_id'],tmp_path)
+    assert resumed['status']=='passed'
+    assert resumed['verified_revision']==first['verified_revision']
+    # A metadata-only change leaves the content digest intact but is a
+    # different revision; resume must refuse it as unverified.
+    builder=tmp_path/'.olyder'/'runs'/first['run_id']/'workspace'/'builder'
+    (builder/'extra').mkdir()
+    refused=resume(first['run_id'],tmp_path)
+    assert refused['status']=='blocked'
+    assert refused['stop_reason']=='resume_integrity_or_state'
 
