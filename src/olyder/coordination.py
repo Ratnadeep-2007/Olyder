@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import platform
 import re
 import time
@@ -16,9 +15,9 @@ from .control import Cancelled, ResourceLimit, RunControl
 from .engine import plan
 from .privacy import redact
 from .report import save_report
-from .sdk import Permissions, _checker_digest, _digest, _verify_saved_proposal
+from .sdk import Permissions, _checker_digest, _digest, _revision, _verification_input, _verify_saved_proposal
 from .state import RunStore
-from .workspace import ProtectedWorkspace, directories, file_modes
+from .workspace import ProtectedWorkspace
 
 
 class TaskError(RuntimeError):
@@ -65,23 +64,6 @@ def _load_inputs(root, store, state):
     if saved.root != root:
         raise TaskError("Saved workspace does not match the task")
     return spec, saved
-
-
-def _verification_input(saved):
-    """Describe exactly the files and metadata the harness must start with."""
-    proposal = saved.validate()
-    trusted = {name: sha for name, sha in saved.baseline.items() if saved.is_protected(name)}
-    files = {**trusted, **proposal}
-    modes = {**{name: saved.baseline_modes[name] for name in trusted}, **file_modes(saved.builder, proposal)}
-    dirs = directories(saved.builder) | {name for name in saved.baseline_dirs if saved.is_protected(name)}
-    dirs.update(parent.as_posix() for name in files.keys() | dirs
-                for parent in Path(name).parents if parent != Path("."))
-    return files, modes, dirs
-
-
-def _revision(inputs):
-    files, modes, dirs = inputs
-    return hashlib.sha256(json.dumps([files, modes, sorted(dirs)], sort_keys=True).encode()).hexdigest()
 
 
 def _require_revision(expected, current):

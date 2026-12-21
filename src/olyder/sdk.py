@@ -60,6 +60,28 @@ def _checker_digest():
     return digest.hexdigest()
 
 
+def _verification_input(saved):
+    """Describe exactly the files and metadata the harness must start with."""
+    proposal = saved.validate()
+    trusted = {name: sha for name, sha in saved.baseline.items() if saved.is_protected(name)}
+    files = {**trusted, **proposal}
+    modes = {**{name: saved.baseline_modes[name] for name in trusted}, **file_modes(saved.builder, proposal)}
+    dirs = directories(saved.builder) | {name for name in saved.baseline_dirs if saved.is_protected(name)}
+    dirs.update(parent.as_posix() for name in files.keys() | dirs
+                for parent in Path(name).parents if parent != Path("."))
+    return files, modes, dirs
+
+
+def _revision(inputs):
+    files, modes, dirs = inputs
+    return hashlib.sha256(json.dumps([files, modes, sorted(dirs)], sort_keys=True).encode()).hexdigest()
+
+
+def _require_revision(expected, current):
+    if expected != current:
+        raise WorkspaceViolation('Proposal changed since verification; exact verified revision required')
+
+
 def _repair_feedback(spec: Spec, verification: dict) -> str:
     """Keep the legacy JSON string parseable by omitting whole records."""
     failures = [check for check in verification["checks"] if check["status"] == "fail"]
@@ -295,6 +317,14 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     if cap is not None and (not usage or not usage.get('usage_complete') or
                         sum(o.get('observed_tokens') or 0 for o in account.observations if o['role']=='builder')>cap):
                         builder_stop='agent_token_soft_cap'
+                # Capture the exact revision about to be verified; apply and
+                # resume may only ever act on this revision, never a later edit.
+                verified_input=_verification_input(workspace)
+                verified_revision=_revision(verified_input)
+                verified_proposal=workspace.validate()
+                verified_apply=(verified_proposal,file_modes(workspace.builder,verified_proposal),
+                                directories(workspace.builder))
+                captured_tree=tree(workspace.builder)
                 root, inputs = _prepare_harness(workspace, control.check_backend)
                 verification_spec=Spec(contract,root,copy.deepcopy(spec.raw),spec.digest)
                 # Preserve relative checks; absolute interpreter argv[0] is allowed.
@@ -303,12 +333,13 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         for arg in check['argv'][1:]:
                             if Path(arg).is_absolute():
                                 raise WorkspaceViolation('Protected checks require relative asset arguments')
-                checkpoint('verifying',attempt=number,proposal_digest=tree(workspace.builder))
+                checkpoint('verifying',attempt=number,proposal_digest=captured_tree,
+                           proposal_revision=verified_revision)
                 critic_ticket=None
                 request_critic=False
                 observations_start=len(control.model_observations)
                 try:
-                    proposed_tree=tree(workspace.builder)
+                    proposed_tree=captured_tree
                     changed={n for n in proposed_tree.keys()|previous_tree.keys() if proposed_tree.get(n)!=previous_tree.get(n)}
                     selected=None; selection_reason='full_suite_default'
                     if spec.raw.get('incremental') is True and number>1 and not request_critic:
@@ -366,6 +397,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                         account.settle(critic_ticket,observed[-1] if observed else None)
                 control.check()
                 _validate_harness(workspace, root, inputs, spec)
+                _require_revision(verified_revision,_revision(_verification_input(workspace)))
                 # An omitted check keeps its last observation until it runs again.
                 observed_before = [previous[c["id"]] for c in item["checks"] if c["id"] in previous]
                 delta = progress(observed_before, item["checks"])
@@ -374,8 +406,11 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                 history=result['history']+[{'number':number,'status':item['status'],
                     'checks':item['checks'],'progress_delta':delta,'code_diff_hash':hashlib.sha256(
                         json.dumps(proposed_tree,sort_keys=True).encode()).hexdigest()}]
-                result.update(item,history=history)
-                checkpoint('verified',result=result,proposal_digest=tree(workspace.builder))
+                result.update(item,history=history,proposal_revision=verified_revision,
+                    verified_revision=verified_revision if item['status']=='passed' else None)
+                checkpoint('verified',result=result,proposal_digest=captured_tree,
+                           proposal_revision=verified_revision,
+                           verified_revision=result['verified_revision'])
                 if builder_stop:
                     result.update(status='blocked',stop_reason=builder_stop)
                     break
@@ -383,7 +418,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                     if apply and permissions.execute_builder:
                         control.check()
                         application_status='partial_or_failed'
-                        workspace.apply()
+                        workspace.apply(expected=verified_apply)
                         application_status='complete'
                         control.check()
                     result['stop_reason']='acceptance_passed'
@@ -533,6 +568,10 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
             raise WorkspaceViolation('Saved proposal belongs to another workspace')
         if 'proposal_digest' not in state or tree(saved.builder)!=state['proposal_digest']:
             raise WorkspaceViolation('Saved proposal changed')
+        verified_input=_verification_input(saved)
+        current_revision=_revision(verified_input)
+        if state.get('verified_revision') and state['verified_revision']!=current_revision:
+            raise WorkspaceViolation('Saved proposal is not the exact verified revision')
         spec = load_spec(contract)
         permissions = permissions or Permissions()
         isolation = state.get("execution_backend", "host")
@@ -543,8 +582,14 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
         control = RunControl(resumed_started + spec.raw.get("limits", {}).get("max_seconds", 600),
                              cancelled=lambda: store.read(run_id).get("cancel_requested", False))
         item = _verify_saved_proposal(saved, spec, permissions, control, isolation=isolation,
-                                      image=state.get("docker_image", "python:3.13-slim"))
+                                      image=state.get("docker_image", "python:3.13-slim"),
+                                      expected_input=verified_input)
+        _require_revision(current_revision,_revision(_verification_input(saved)))
+        if tree(saved.builder)!=state['proposal_digest']:
+            raise WorkspaceViolation('Saved proposal changed during resume verification')
         item.update(run_id=run_id,resumed_verification_only=True,replayed_builder=False,
+                    proposal_revision=current_revision,
+                    verified_revision=current_revision if item['status']=='passed' else state.get('verified_revision'),
                     verification_target='checkpointed_proposal',application_status='not_attempted',
                     accounting=state.get('accounting'),stop_reason='resume_verification')
         if state.get('ai_review_required') and item['status']=='passed':
@@ -556,5 +601,8 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
               'verifier_note':redact(str(exc))[:1000]}
     item['paths']=save_report(item,Path(output) if output else store.path(run_id)/'resume-report')
     latest=store.read(run_id)
-    store.update(run_id,latest['revision'],{'phase':'completed','last_resume_result':item})
+    update={'phase':'completed','last_resume_result':item}
+    if item.get('status')=='passed' and item.get('verified_revision'):
+        update['verified_revision']=item['verified_revision']
+    store.update(run_id,latest['revision'],update)
     return item
