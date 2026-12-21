@@ -253,8 +253,11 @@ class ProtectedWorkspace:
         self.expected_dirs=directories(self.verify_root)
         return self.verify_root
 
-    def apply(self):
+    def apply(self, expected=None):
         proposed = self.validate()
+        if expected is not None and (proposed, file_modes(self.builder, proposed),
+                directories(self.builder)) != expected:
+            raise WorkspaceViolation('Proposal changed since verification; not applied')
         if tree(self.root) != self.baseline:
             raise WorkspaceViolation('Original workspace changed; proposal not applied')
         if file_modes(self.root,self.baseline)!=self.baseline_modes:
