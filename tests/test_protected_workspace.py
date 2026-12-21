@@ -71,3 +71,20 @@ def test_missing_oracle_cannot_be_manufactured(tmp_path):
         {'id':'oracle','type':'command','argv':['python','acceptance_missing.py']}]}))
     with pytest.raises(WorkspaceViolation):
         ProtectedWorkspace(load_spec(path),tmp_path/'state')
+
+
+def test_apply_binds_to_expected_verified_proposal(tmp_path):
+    from olyder.workspace import directories, file_modes
+    root=tmp_path/'project'; root.mkdir()
+    workspace=ProtectedWorkspace(project(root), tmp_path/'state')
+    (workspace.builder/'app.py').write_text('value = 2')
+    workspace.harness()
+    proposed=workspace.validate()
+    expected=(proposed,file_modes(workspace.builder,proposed),directories(workspace.builder))
+    (workspace.builder/'app.py').write_text('value = 3')
+    with pytest.raises(WorkspaceViolation):
+        workspace.apply(expected=expected)
+    assert (root/'app.py').read_text()=='value = 1'
+    (workspace.builder/'app.py').write_text('value = 2')
+    workspace.apply(expected=expected)
+    assert (root/'app.py').read_text()=='value = 2'
