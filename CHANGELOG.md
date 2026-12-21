@@ -66,4 +66,3 @@
 - CLI diagnostics/state/report/benchmark commands, SDK, server-granted local MCP execution and read-only loopback API.
 - Windows/Ubuntu/macOS matrix, Docker SDK smoke, executable paired pilot and new adversarial tests.
 - No production tag, hard quota, live paid-vendor benchmark or exhaustive-security claim.
-## 0.5.2 — 
