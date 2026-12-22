@@ -1,4 +1,10 @@
 # Changelog
+
+## 0.5.2 — 2026-12-21
+
+- SDK apply/resume is now bound to the exact verified revision: if the code changes after verification, resume refuses instead of applying against a different revision (PR #24).
+- Release and CI workflows updated to the 0.5.2 artifact names.
+
 ## 0.5.1 — 2026-12-08
 
 - Includes the adaptive verification fix (squash-merged from PR #22).
