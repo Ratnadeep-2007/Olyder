@@ -2,10 +2,11 @@
 
 **An agent validation skill and CLI for AI-generated code.**
 
-Define your acceptance criteria in `olyder.json`. Olyder runs the tests and
-file checks you choose, then shows what passed, what failed, and what couldn't
-run. Use the same checks on your machine, from an editor, or on a GitHub pull
-request.
+Give the skill to your coding agent. It drafts the acceptance checks from
+your task, you approve them once, and Olyder runs them deterministically —
+pass, fail, or blocked, with the raw exit codes and output as evidence.
+The agent never grades its own homework. The same checks also run on your
+machine, from an editor, or on a GitHub pull request.
 
 [![PyPI](https://img.shields.io/pypi/v/olyder)](https://pypi.org/project/olyder/)
 [![CI](https://github.com/Ratnadeep-2007/Olyder/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ratnadeep-2007/Olyder/actions/workflows/ci.yml)
@@ -29,6 +30,19 @@ Activate a Python 3.11+ virtual environment and install
 python -m pip install olyder
 python -m olyder demo
 ```
+
+Using a coding agent? Install the skill into your project (one command;
+`codex`, `antigravity`, and `opencode` work the same way), then ask your
+agent to use it. The agent drafts the checks, you approve them once, and
+Olyder verifies the result with evidence.
+
+```sh
+python -m olyder setup claude
+```
+
+> Use the Olyder skill for this task: draft the acceptance checks, show me
+> the list for approval, then build and verify. Report the verdict with
+> each check's exit code and output.
 
 Open `.olyder/demo/pass/report.html` to see the verdict and the two checks
 behind it. The demo runs offline after installation and needs no API key.
