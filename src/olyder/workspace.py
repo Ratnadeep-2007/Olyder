@@ -250,6 +250,17 @@ class ProtectedWorkspace:
         _mkdirs(self.verify_root,directories(self.builder))
         _copy(self.trusted, self.verify_root, [n for n in self.baseline if self.is_protected(n)])
         _copy(self.builder, self.verify_root, proposed)
+        # The builder tree is writable by the agent; a file mutated while it
+        # was being copied must not be what gets verified. Prove the harness
+        # holds exactly the validated proposal plus the trusted assets.
+        actual=tree(self.verify_root)
+        if {n:h for n,h in actual.items() if not self.is_protected(n)} != proposed:
+            raise WorkspaceViolation('Proposal changed while assembling verification harness')
+        if {n:h for n,h in actual.items() if self.is_protected(n)} != {
+                n:h for n,h in self.baseline.items() if self.is_protected(n)}:
+            raise WorkspaceViolation('Acceptance assets changed while assembling verification harness')
+        if file_modes(self.verify_root,proposed)!=file_modes(self.builder,proposed):
+            raise WorkspaceViolation('Proposal permissions changed while assembling verification harness')
         self.expected_dirs=directories(self.verify_root)
         return self.verify_root
 
@@ -287,6 +298,23 @@ class ProtectedWorkspace:
                     if any(_link(parent/d) for d in dirs):
                         raise WorkspaceViolation('Directory replacement contains links')
                 replacement_dirs.append(destination)
+        # Stage the proposal outside the builder tree and prove the staged
+        # bytes are the verified revision before touching the original
+        # workspace. A builder file mutated during the copy is caught here,
+        # while the original is still untouched, instead of after unverified
+        # bytes have already been written into it.
+        staging=self.state/'apply-staging'
+        if staging.exists():
+            if _link(staging) or staging.parent != self.state:
+                raise WorkspaceViolation('Unsafe apply staging root')
+            shutil.rmtree(staging)
+        staging.mkdir()
+        _mkdirs(staging,proposed_dirs)
+        _copy(self.builder, staging, proposed)
+        if tree(staging) != proposed:
+            raise WorkspaceViolation('Proposal changed during application; not applied')
+        if file_modes(staging,proposed)!=file_modes(self.builder,proposed):
+            raise WorkspaceViolation('Proposal permissions changed during application; not applied')
         for name in sorted(editable - proposed.keys()):
             (self.root/name).unlink()
         for destination in replacement_dirs:
@@ -297,7 +325,7 @@ class ProtectedWorkspace:
             if path.is_dir():
                 path.rmdir()
         _mkdirs(self.root,proposed_dirs)
-        _copy(self.builder, self.root, proposed)
+        _copy(staging, self.root, proposed)
         actual=tree(self.root)
         if {n:h for n,h in actual.items() if self.is_protected(n)} != {
                 n:h for n,h in self.baseline.items() if self.is_protected(n)}:
@@ -305,7 +333,7 @@ class ProtectedWorkspace:
         applied={n:h for n,h in actual.items() if not self.is_protected(n)}
         if applied!=proposed:
             raise WorkspaceViolation('Applied implementation does not match verified proposal')
-        if file_modes(self.root,proposed)!=file_modes(self.builder,proposed):
+        if file_modes(self.root,proposed)!=file_modes(staging,proposed):
             raise WorkspaceViolation('Applied file permissions do not match verified proposal')
         expected=getattr(self,'expected_dirs',None) if self.verify_root.exists() else None
         if expected is None:
