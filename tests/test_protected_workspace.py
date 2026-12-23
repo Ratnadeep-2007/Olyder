@@ -88,3 +88,35 @@ def test_apply_binds_to_expected_verified_proposal(tmp_path):
     (workspace.builder/'app.py').write_text('value = 2')
     workspace.apply(expected=expected)
     assert (root/'app.py').read_text()=='value = 2'
+
+
+def _mutating_copy(monkeypatch, workspace):
+    """Wrap _copy so the builder file changes while it is being copied."""
+    import olyder.workspace as workspace_module
+    real_copy=workspace_module._copy
+    def copy(source, target, names):
+        if Path(source)==workspace.builder:
+            (workspace.builder/'app.py').write_text('value = 999')
+        return real_copy(source, target, names)
+    monkeypatch.setattr(workspace_module, '_copy', copy)
+
+
+def test_harness_rejects_proposal_mutated_during_copy(tmp_path, monkeypatch):
+    root=tmp_path/'project'; root.mkdir()
+    workspace=ProtectedWorkspace(project(root), tmp_path/'state')
+    (workspace.builder/'app.py').write_text('value = 2')
+    _mutating_copy(monkeypatch, workspace)
+    with pytest.raises(WorkspaceViolation):
+        workspace.harness()
+
+
+def test_apply_rejects_proposal_mutated_during_copy(tmp_path, monkeypatch):
+    root=tmp_path/'project'; root.mkdir()
+    workspace=ProtectedWorkspace(project(root), tmp_path/'state')
+    (workspace.builder/'app.py').write_text('value = 2')
+    workspace.harness()
+    _mutating_copy(monkeypatch, workspace)
+    with pytest.raises(WorkspaceViolation):
+        workspace.apply()
+    # The unverified bytes must never reach the original workspace.
+    assert (root/'app.py').read_text()=='value = 1'
