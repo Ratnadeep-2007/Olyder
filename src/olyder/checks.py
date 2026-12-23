@@ -14,7 +14,7 @@ from .config import ConfigError, safe_path
 from .execution import ExecutionError, docker_argv, managed_run, workload_environment
 from .privacy import redact
 
-CHECK_EVIDENCE_SCHEMA_VERSION = 1
+CHECK_EVIDENCE_SCHEMA_VERSION = 2
 
 
 @dataclass
@@ -24,6 +24,10 @@ class Result:
     type: str
     duration_ms: int
     details: str
+    # Raw process exit code for command checks; None when no process ran
+    # (file/http/browser checks, timeouts, blocked checks). Evidence only:
+    # the verdict still comes from status, never from this field alone.
+    exit_code: int | None = None
 
     def json(self):
         return asdict(self)
@@ -122,7 +126,7 @@ def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool,
         success = outcome.returncode == check.get("exit_code", 0)
         if "contains" in check:
             success = success and matched
-        return success, f"Exit {outcome.returncode}; output condition {'matched' if 'contains' in check and matched else 'not matched' if 'contains' in check else 'not configured'}; tail: {output}"
+        return success, f"Exit {outcome.returncode}; output condition {'matched' if 'contains' in check and matched else 'not matched' if 'contains' in check else 'not configured'}; tail: {output}", outcome.returncode
     except ExecutionError as exc:
         raise PermissionError(str(exc)) from exc
 
@@ -262,12 +266,16 @@ def run_checks(checks: list[dict], root: Path, allow_exec: bool = False, only: s
         if only is not None and check["id"] not in only:
             continue
         start = time.monotonic()
+        exit_code = None
         try:
             if deadline is not None and start >= deadline:
                 raise PermissionError("Verification deadline exhausted; remaining checks were not executed")
-            ok, details = _run(check, root, allow_exec, allow_network=allow_network,
+            outcome = _run(check, root, allow_exec, allow_network=allow_network,
                                deadline=deadline, sandbox=sandbox, docker_image=docker_image,
                                trace_dir=trace_dir)
+            ok, details = outcome[0], outcome[1]
+            if len(outcome) > 2 and type(outcome[2]) is int:
+                exit_code = outcome[2]
             status = "pass" if ok else "fail"
             if deadline is not None and time.monotonic() >= deadline:
                 status = "blocked"
@@ -283,5 +291,5 @@ def run_checks(checks: list[dict], root: Path, allow_exec: bool = False, only: s
             if check.get("type") == "browser":
                 details += ": " + str(exc).splitlines()[0][:180]
             status = "fail"
-        out.append(Result(check["id"], status, check["type"], round((time.monotonic()-start)*1000), redact(details[:3000])))
+        out.append(Result(check["id"], status, check["type"], round((time.monotonic()-start)*1000), redact(details[:3000]), exit_code))
     return out

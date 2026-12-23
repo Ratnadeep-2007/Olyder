@@ -77,7 +77,12 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
         md.extend(f"- {_md(' '.join(identifier.splitlines()))}: {reason}" for identifier, reason in unresolved)
     md.extend(["", "## Acceptance checks", ""])
     for c in checks:
-        md.append(f"- **{_md(c['id'])}** — {c['status'].upper()} ({_md(c['type'])}, {c['duration_ms']}ms): {_md(c['details'].replace(chr(10), ' ')[:400])}")
+        exit_note = f", exit code {c['exit_code']}" if type(c.get("exit_code")) is int else ""
+        md.append(f"- **{_md(c['id'])}** — {c['status'].upper()} ({_md(c['type'])}{exit_note}, {c['duration_ms']}ms)")
+        # Full raw evidence (already capped and redacted upstream), not a
+        # flattened excerpt: exit code and output tail are the proof.
+        evidence = str(c.get("details", "")).replace("```", "` ` `")
+        md.extend(["", "  ```text", *[f"  {line}" for line in evidence.splitlines() or [""]], "  ```", ""])
     md.extend(["", "## Detailed metrics", ""])
     if coverage_note:
         md.extend([coverage_note, ""])
@@ -94,7 +99,7 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
     md.extend(["", "## Acceptance and policy evidence", "", "```json", json.dumps(metadata, indent=2), "```"])
     md_path.write_text("\n".join(line.rstrip() for line in md) + "\n", encoding="utf-8")
     e = html.escape
-    rows = "\n".join(f"<tr><td>{e(str(c['id']))}</td><td class='{e(c['status'])}'>{e(c['status'])}</td><td>{e(str(c['type']))}</td><td>{e(str(c['duration_ms']))} ms</td><td><pre>{e(str(c['details']))}</pre></td></tr>" for c in checks)
+    rows = "\n".join(f"<tr><td>{e(str(c['id']))}</td><td class='{e(c['status'])}'>{e(c['status'])}</td><td>{e(str(c['type']))}</td><td class='mono'>{e(str(c['exit_code'])) if type(c.get('exit_code')) is int else '—'}</td><td>{e(str(c['duration_ms']))} ms</td><td><pre>{e(str(c['details']))}</pre></td></tr>" for c in checks)
     summary_rows = "".join(f"<li>{e(line)}</li>" for line in summary)
     unresolved_section = ""
     if unresolved:
@@ -107,7 +112,7 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
 :root{{color-scheme:light dark}} body{{font:15px/1.55 system-ui,-apple-system,sans-serif;max-width:1100px;margin:36px auto;padding:0 20px}} h1{{font-size:1.9rem}}.subtle{{color:gray}}.stat{{display:inline-block;padding:10px 18px;border:1px solid #8886;border-radius:8px;margin-right:8px}}table{{border-collapse:collapse;width:100%;margin-top:18px}}th,td{{border-bottom:1px solid #8885;padding:10px;text-align:left;vertical-align:top}}.pass{{color:#24874e;font-weight:700}}.fail{{color:#bf4236;font-weight:700}}.blocked{{color:#bc8225;font-weight:700}}pre{{white-space:pre-wrap;word-break:break-word;margin:0}}.mono{{font-family:ui-monospace,monospace}}small{{color:gray}}
 </style></head><body><h1>Olyder</h1><p class="subtle">Independent, evidence-based verification report</p><h2>{e(report.get('goal',''))}</h2><p><span class="stat">Status: <strong>{e(report.get('status',''))}</strong></span><span class="stat">Attempts: {e(str(report.get('attempts',0)))}</span><span class="stat">Model tokens: {e(str(report.get('budget',{}).get('spent',0)))}</span></p><p><small>Acceptance specification: {e(report.get('spec_sha256',''))}</small></p>
 <h2>Evidence summary</h2><ul>{summary_rows}</ul>{unresolved_section}
-<h2>Acceptance tests</h2><table><thead><tr><th>Scenario</th><th>Status</th><th>Type</th><th>Duration</th><th>Evidence</th></tr></thead><tbody>{rows}</tbody></table>
+<h2>Acceptance tests</h2><table><thead><tr><th>Scenario</th><th>Status</th><th>Type</th><th>Exit code</th><th>Duration</th><th>Evidence (raw output tail)</th></tr></thead><tbody>{rows}</tbody></table>
 <h2>Detailed metrics</h2>{metrics_note}<pre>{metrics_text}</pre>
 <h2>Independent verifier</h2><p>{e(report.get('verifier_note',''))}</p><h2>Source evidence</h2><ul>{source_rows}</ul><h2>Coding-agent usage (post-hoc, not a provider quota)</h2><pre>{e(json.dumps(report.get("agent_usage", {}), indent=2))}</pre><h2>Execution isolation</h2><pre>{e(json.dumps(report.get("execution_isolation", {}), indent=2))}</pre><h2>Acceptance and policy evidence</h2><pre>{e(json.dumps(metadata, indent=2))}</pre><h2>Scope</h2><p>Only defined acceptance checks are covered. This report does not establish production security or full real-world correctness.</p></body></html>'''
     html_path.write_text(page, encoding="utf-8")

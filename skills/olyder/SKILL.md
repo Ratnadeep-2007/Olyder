@@ -10,10 +10,16 @@ The deterministic workflow works locally without a model API key.
 
 ## Workflow
 
-1. **Init.** Review the goal and existing `olyder.json`. If it is missing,
-   use `olyder init` to create a starter. Agree on the requirements and checks
-   with the user before treating the spec as approved. Preserve the approved
-   spec, stable check IDs, and protected acceptance inputs during repair.
+1. **Draft checks, get one approval.** The user should not have to hand-write
+   `olyder.json`. From the user's task, draft the acceptance checks yourself:
+   prefer the project's existing test commands, plus file checks for the
+   specific behavior that must change. Show the user a short plain-language
+   list — one line per check, what it proves, and any command that will run —
+   and get one explicit approval before building or verifying. If an approved
+   `olyder.json` already exists, review it against the goal instead of
+   redrafting. `olyder init` only creates a starter, never an approved spec.
+   After approval, preserve the spec, stable check IDs, and protected
+   acceptance inputs during repair; changing a check needs fresh approval.
 2. **Plan.** Run `olyder plan --spec olyder.json`. Confirm how the planned
    checks map to the goal and call out any mandatory requirement that needs
    manual evidence.
@@ -23,7 +29,9 @@ The deterministic workflow works locally without a model API key.
    permissions. Use reviewed isolation for untrusted code.
 4. **Report.** Use the verdict, run ID, and report paths returned by the current
    command. Open the HTML report for a human review or inspect `report.json` for
-   check IDs, diagnostics, and requirement coverage. With a run ID, retrieve
+   check IDs, diagnostics, and requirement coverage. When reporting to the
+   user, cite each command check's raw exit code and output tail from the
+   report as evidence; never replace them with your own summary of success. With a run ID, retrieve
    stored evidence using `olyder report RUN_ID` from the owning workspace.
 5. **Repair.** Fix the implementation only when authorized. For a failed check,
    inspect the expected condition and observed output before changing code.

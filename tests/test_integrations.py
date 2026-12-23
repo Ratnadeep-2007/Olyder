@@ -90,14 +90,14 @@ def test_check_evidence_schema_and_verdict_agree_across_entry_points(tmp_path, c
     status, http = dispatch("/v1/verify", "fixture-auth", "fixture-auth", tmp_path)
     assert status == 200
     for report in (sdk, cli, mcp, http):
-        assert report["check_evidence_schema_version"] == 1
+        assert report["check_evidence_schema_version"] == 2
         assert report["status"] == "blocked"
         assert report["spec_sha256"] == sdk["spec_sha256"]
         assert report["requirement_coverage"] == sdk["requirement_coverage"]
         assert [(check["id"], check["status"]) for check in report["checks"]] == [
             ("present", "pass"), ("absent", "fail"), ("command", "blocked"),
         ]
-        assert all(set(check) == {"id", "status", "type", "duration_ms", "details"}
+        assert all(set(check) == {"id", "status", "type", "duration_ms", "details", "exit_code"}
                    for check in report["checks"])
 
 

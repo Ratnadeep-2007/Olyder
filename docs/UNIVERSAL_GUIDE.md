@@ -128,9 +128,12 @@ before treating a retry message as the full list of failures. Treat evidence
 as observations from tests and logs. Only the approved contract defines what
 can be changed and what counts as passing.
 
-Verification JSON includes `check_evidence_schema_version: 1`. It versions
+Verification JSON includes `check_evidence_schema_version: 2`. It versions
 the `checks` rows independently from the run report. Each row carries `id`,
-`type`, `status` (`pass`, `fail`, or `blocked`), `duration_ms`, and `details`.
+`type`, `status` (`pass`, `fail`, or `blocked`), `duration_ms`, `details`,
+and `exit_code` — the raw process exit code for command checks, or `null`
+when no process ran. The verdict comes from `status`, never from
+`exit_code` alone.
 The SDK, CLI report, MCP verifier, and loopback HTTP verification use the same
 row format. Check details are human-readable and may be redacted or shortened.
 A partial run cannot pass, and an unselected check provides no new observation.
