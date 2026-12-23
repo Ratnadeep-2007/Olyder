@@ -20,6 +20,9 @@ The deterministic workflow works locally without a model API key.
    redrafting. `olyder init` only creates a starter, never an approved spec.
    After approval, preserve the spec, stable check IDs, and protected
    acceptance inputs during repair; changing a check needs fresh approval.
+   In command-check `argv`, name executables as they resolve in the activated
+   environment (plain `python`, not a relative venv path like
+   `../.venv/bin/python`, which Olyder cannot resolve and reports blocked).
 2. **Plan.** Run `olyder plan --spec olyder.json`. Confirm how the planned
    checks map to the goal and call out any mandatory requirement that needs
    manual evidence.
