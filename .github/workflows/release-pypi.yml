@@ -16,7 +16,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.release.tag_name }}
           fetch-depth: 0
@@ -25,7 +25,7 @@ jobs:
         run: |
           git fetch origin main
           git merge-base --is-ancestor HEAD origin/main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - name: Build tools
@@ -42,7 +42,7 @@ jobs:
           .wheel-smoke/bin/python -m pip install --no-index --find-links dist "olyder==0.5.2"
           .wheel-smoke/bin/python scripts/smoke_installed.py
       - name: Upload the exact verified distribution files
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: olyder-verified-dist
           path: dist/*
@@ -60,7 +60,7 @@ jobs:
       id-token: write
     steps:
       - name: Download verified distribution files
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: olyder-verified-dist
           path: dist/
