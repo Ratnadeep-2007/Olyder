@@ -145,6 +145,8 @@ def test_acp_completion_parser_is_fail_closed():
     assert outcome["usage_complete"] is False
     assert outcome["observed_tokens"] is None
     assert agent.parse(io.StringIO(good.getvalue() * 2))["status"] == "failed"
+    assert agent.parse(io.StringIO(good.getvalue() + "x" * 20000))["status"] == "failed"
+    assert agent.parse(io.StringIO(good.getvalue() + "noise\n" * 100))["status"] == "failed"
     for response in [
         "not-json\n",
         json.dumps({"type": "olyder.acp.result", "status": "failed"}) + "\n",

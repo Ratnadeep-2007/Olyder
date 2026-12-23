@@ -39,7 +39,7 @@ A failed check or a proposal edited after verification prevents application.
 Docker disables network by default. An agent needing network access requires
 the existing explicit `--allow-network --docker-network bridge` opt-in.
 Bridge networking allows unrestricted egress. To run inside a reviewed
-Docker image, the image must include both `olyder-agent[acp]` and the agent
+Docker image, the image must include both `olyder[acp]` and the agent
 binary:
 
 ```bash

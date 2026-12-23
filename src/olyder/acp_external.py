@@ -70,11 +70,17 @@ class ACPProcessAgent:
             "billed_cost_usd": None, "origin": "acp_v1_client",
         }
         stream.seek(0)
-        found = False
+        event_result = None
         for _ in range(100):
             line = stream.readline(_MAX_RESULT_LENGTH + 1)
             if not line:
-                break
+                if event_result is not None:
+                    stop_reason = event_result.get("stop_reason")
+                    if isinstance(stop_reason, str):
+                        result["stop_reason"] = stop_reason[:60]
+                    if event_result.get("status") == "completed" and stop_reason == "end_turn":
+                        result["status"] = "completed"
+                return result
             if len(line) > _MAX_RESULT_LENGTH:
                 return result
             try:
@@ -83,13 +89,9 @@ class ACPProcessAgent:
                 continue
             if not isinstance(event, dict) or event.get("type") != "olyder.acp.result":
                 continue
-            if found:
-                return {**result, "status": "failed"}  # Duplicate final messages are ambiguous.
-            found = True
-            if event.get("status") == "completed" and event.get("stop_reason") == "end_turn":
-                result["status"] = "completed"
-            if isinstance(event.get("stop_reason"), str):
-                result["stop_reason"] = event["stop_reason"][:60]
+            if event_result is not None:
+                return result  # Duplicate final messages are ambiguous.
+            event_result = event
         return result
 
 
