@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 — 2026-12-23
+
+- Skill-first flow: the agent drafts acceptance checks from your task and gets one approval, instead of you hand-writing olyder.json. Reports now show each command check's raw exit code and full output as evidence (evidence schema v2).
+- Closed a copy-time timing gap: a file mutated during the apply copy is now caught before unverified bytes reach your project, and the verification harness proves it holds exactly the validated proposal.
+- GitHub Actions workflows updated to Node 24 majors.
+
 ## 0.5.2 — 2026-12-21
 
 - SDK apply/resume is now bound to the exact verified revision: if the code changes after verification, resume refuses instead of applying against a different revision (PR #24).
