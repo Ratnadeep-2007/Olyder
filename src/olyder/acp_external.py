@@ -59,8 +59,10 @@ class ACPProcessAgent:
     def command(self, prompt: str) -> list[str]:
         if not isinstance(prompt, str) or len(prompt) > _MAX_PROMPT_LENGTH:
             raise ValueError("ACP prompt exceeds size limit")
+        # Expand the workspace after JSON decoding, inside the selected backend.
+        encoded_argv = json.dumps(self.argv).replace("{workspace}", r"\u007bworkspace}")
         return [self.python, "-m", "olyder.acp_external", "--agent-argv",
-                json.dumps(self.argv), "--prompt", prompt]
+                encoded_argv, "--prompt=" + prompt]
 
     def parse(self, stream: TextIO) -> dict:
         result = {
@@ -145,6 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     result = {"type": "olyder.acp.result", "status": "failed"}
     try:
         agent_argv = validate_agent_argv(json.loads(parsed.agent_argv))
+        agent_argv = tuple(arg.replace("{workspace}", os.getcwd()) for arg in agent_argv)
         if len(parsed.prompt) > _MAX_PROMPT_LENGTH:
             raise ValueError("ACP prompt exceeds size limit")
         stop = asyncio.run(_run_external(agent_argv, parsed.prompt))

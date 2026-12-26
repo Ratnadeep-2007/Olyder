@@ -17,6 +17,10 @@ class FixtureAgent(Agent):
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
 
     async def new_session(self, cwd, **kwargs):
+        if "--expect-workspace" in sys.argv:
+            expected = Path(sys.argv[sys.argv.index("--expect-workspace") + 1])
+            if expected != Path(cwd):
+                raise ValueError("ACP fixture got a different workspace")
         self.cwd = Path(cwd)
         return NewSessionResponse(session_id="olyder-acp-fixture")
 

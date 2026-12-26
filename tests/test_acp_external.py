@@ -25,7 +25,7 @@ def _setup(tmp_path, *, agent_name: str, refuse=False, wrong_answer=False, noisy
     project.mkdir()
     (project / "answer.py").write_text("answer = 0\n", encoding="utf-8")
     manifest = tmp_path / "agent.json"
-    argv = [sys.executable, str(FIXTURE)]
+    argv = [sys.executable, str(FIXTURE), "--expect-workspace", "{workspace}"]
     if refuse:
         argv.append("--refuse")
     if wrong_answer:
@@ -58,7 +58,7 @@ def test_acp_adapter_is_explicit_capability_not_auto_import(tmp_path):
     assert adapter.capabilities().structured_usage is False
     command = adapter.command("make the change")
     assert "-m" in command and "olyder.acp_external" in command
-    assert "make the change" == command[-1]
+    assert "--prompt=-make the change" == adapter.command("-make the change")[-1]
 
 
 @pytest.mark.parametrize("noisy_stderr", [False, True])
@@ -76,6 +76,7 @@ def test_real_acp_client_agent_and_protected_apply(tmp_path, noisy_stderr):
     observation = result["accounting"]["observations"][0]
     assert observation["observed_tokens"] is None
     assert observation["billed_cost_usd"] is None
+    assert observation["origin"] == "acp_v1_client"
     assert "fixture-private-stderr" not in json.dumps(events)
     assert "fixture-private-stderr" not in Path(result["paths"]["json"]).read_text(encoding="utf-8")
 

@@ -32,6 +32,10 @@ and flags with a **known ACP v1 agent implementation**):
 }
 ```
 
+In agent argv, the workspace placeholder expands to the detached working
+directory inside the selected backend. The manifest arguments and builder
+prompt travel in local process arguments. Keep credentials out of both.
+
 Set `builder.provider` to `my-acp-agent` in the project's `olyder.json`.
 Supply a complete mandatory acceptance suite. Olyder checks the proposal in
 a separate harness and stages only the exact verified revision for application.
