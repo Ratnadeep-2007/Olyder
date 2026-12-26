@@ -145,4 +145,13 @@ silently overwrite previously published distributions.
 - [ ] GitHub release matches the reviewed version tag (`Set as a pre-release` unchecked for stable releases).
 - [ ] Upload action completed successfully.
 - [ ] Fresh pip install, doctor and editor setup verified.
+- [ ] Record both build results from a reviewed offline toolchain with a fixed
+  source epoch. Run python scripts/prove_distribution.py with build and
+  setuptools already installed. Compare wheel SHA-256 and source archive
+  payloads, record any container-level timestamp differences, and inspect
+  archive contents before approving a release.
+- [ ] Confirm ordinary CI action SHAs against their upstream release tags.
+  The core wheel has no runtime requirements. Review the optional ACP and
+  browser dependencies separately and preserve the recorded dependency audit.
+
 - [ ] Release notes disclose experimental components and budget/security limits.
