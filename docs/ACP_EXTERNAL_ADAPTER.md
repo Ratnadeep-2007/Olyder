@@ -65,7 +65,8 @@ Use a disposable workspace. Do not run untrusted ACP agents on the host.
 - Session: `initialize`, `session/new`, `session/prompt`. A fresh
   session is created for each Olyder builder turn.
 - Agent stdout is reserved for ACP JSON-RPC; Olyder's supervised wrapper
-  outputs only a sanitized final status.
+  outputs only a sanitized final status. Agent stderr is discarded to keep
+  diagnostics out of reports and avoid blocking the ACP exchange.
 - ACP client requests for file reads/writes, terminal launches and
   permission escalation are **denied**. An agent that requires
   client-mediated editor/file tools is **not yet supported**; it may instead

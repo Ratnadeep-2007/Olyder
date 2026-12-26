@@ -23,6 +23,8 @@ class FixtureAgent(Agent):
     async def prompt(self, session_id, prompt, **kwargs):
         if session_id != "olyder-acp-fixture" or self.cwd is None:
             raise ValueError("Unexpected ACP session")
+        if "--noisy-stderr" in sys.argv:
+            print("fixture-private-stderr" * 32768, file=sys.stderr, flush=True)
         if "--refuse" in sys.argv:
             return PromptResponse(stop_reason="refusal")
         answer = 7 if "--wrong-answer" in sys.argv else 42

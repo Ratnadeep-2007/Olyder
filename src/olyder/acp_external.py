@@ -119,7 +119,11 @@ async def _run_external(agent_argv: tuple[str, ...], prompt: str) -> str:
             raise PermissionError("ACP client terminal access is not granted")
 
     cwd = os.getcwd()  # The parent Olyder execution backend selects this cwd.
-    async with spawn_agent_process(DenyingClient(), *agent_argv, cwd=cwd) as (conn, _process):
+    # Agent diagnostics are private and an unread stderr pipe can block its turn.
+    async with spawn_agent_process(
+        DenyingClient(), *agent_argv, cwd=cwd,
+        transport_kwargs={"stderr": asyncio.subprocess.DEVNULL},
+    ) as (conn, _process):
         init = await conn.initialize(protocol_version=PROTOCOL_VERSION)
         if init.protocol_version != PROTOCOL_VERSION:
             raise ValueError("Unsupported ACP protocol version")

@@ -20,7 +20,7 @@ from olyder.workspace import ProtectedWorkspace
 FIXTURE = Path(__file__).parent / "fixtures" / "acp_fixture_agent.py"
 
 
-def _setup(tmp_path, *, agent_name: str, refuse=False, wrong_answer=False):
+def _setup(tmp_path, *, agent_name: str, refuse=False, wrong_answer=False, noisy_stderr=False):
     project = tmp_path / "project"
     project.mkdir()
     (project / "answer.py").write_text("answer = 0\n", encoding="utf-8")
@@ -30,6 +30,8 @@ def _setup(tmp_path, *, agent_name: str, refuse=False, wrong_answer=False):
         argv.append("--refuse")
     if wrong_answer:
         argv.append("--wrong-answer")
+    if noisy_stderr:
+        argv.append("--noisy-stderr")
     manifest.write_text(json.dumps({
         "api_version": 1, "kind": "agent", "name": agent_name,
         "protocol": "acp-v1", "argv": argv,
@@ -41,7 +43,7 @@ def _setup(tmp_path, *, agent_name: str, refuse=False, wrong_answer=False):
         "builder": {"provider": agent_name},
         "checks": [{"id": "answer", "type": "file",
                     "path": "answer.py", "contains": "answer = 42"}],
-        "limits": {"max_iterations": 1, "max_tokens": 10000, "max_seconds": 60},
+        "limits": {"max_iterations": 1, "max_tokens": 10000, "max_seconds": 32 if noisy_stderr else 60},
     }), encoding="utf-8")
     return project, manifest, spec
 
@@ -59,9 +61,11 @@ def test_acp_adapter_is_explicit_capability_not_auto_import(tmp_path):
     assert "make the change" == command[-1]
 
 
-def test_real_acp_client_agent_and_protected_apply(tmp_path):
-    project, manifest, spec = _setup(tmp_path, agent_name="acp-test-real-builder")
-    load_agent_manifest(manifest, grants={"acp-test-real-builder"})
+@pytest.mark.parametrize("noisy_stderr", [False, True])
+def test_real_acp_client_agent_and_protected_apply(tmp_path, noisy_stderr):
+    agent_name = f"acp-test-real-builder-{int(noisy_stderr)}"
+    project, manifest, spec = _setup(tmp_path, agent_name=agent_name, noisy_stderr=noisy_stderr)
+    load_agent_manifest(manifest, grants={agent_name})
     events = []
     result = run(spec, permissions=Permissions(
         allow_exec=True, execute_builder=True, unsafe_host=True
@@ -72,6 +76,8 @@ def test_real_acp_client_agent_and_protected_apply(tmp_path):
     observation = result["accounting"]["observations"][0]
     assert observation["observed_tokens"] is None
     assert observation["billed_cost_usd"] is None
+    assert "fixture-private-stderr" not in json.dumps(events)
+    assert "fixture-private-stderr" not in Path(result["paths"]["json"]).read_text(encoding="utf-8")
 
 
 def test_acp_agent_refusal_cannot_claim_pass(tmp_path):
