@@ -20,6 +20,10 @@ The deterministic workflow works locally without a model API key.
    redrafting. `olyder init` only creates a starter, never an approved spec.
    After approval, preserve the spec, stable check IDs, and protected
    acceptance inputs during repair; changing a check needs fresh approval.
+   For auth, payment, session, or data-access work, draft security criteria
+   in the same approval list. Examples: reject a wrong password, reject an
+   expired session or token, prevent User A from accessing User B's data, and
+   process a duplicate payment event only once.
    In command-check `argv`, name executables as they resolve in the activated
    environment (plain `python`, not a relative venv path like
    `../.venv/bin/python`, which Olyder cannot resolve and reports blocked).

@@ -1,0 +1,40 @@
+{
+  "goal": "Draft security acceptance criteria in the skill first approval step and keep both copies byte-identical",
+  "checks": [
+    {
+      "id": "full-suite",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs"
+      ],
+      "timeout": 300
+    },
+    {
+      "id": "security-criteria",
+      "type": "file",
+      "path": "skills/olyder/SKILL.md",
+      "contains": "For auth, payment, session, or data-access work, draft security criteria"
+    },
+    {
+      "id": "skill-copies",
+      "type": "command",
+      "argv": [
+        "python",
+        "-c",
+        "from pathlib import Path; assert Path('skills/olyder/SKILL.md').read_bytes() == Path('src/olyder/data/SKILL.md').read_bytes()"
+      ],
+      "timeout": 15
+    }
+  ],
+  "limits": {
+    "max_iterations": 1,
+    "max_tokens": 4000,
+    "max_seconds": 960
+  }
+}
