@@ -24,9 +24,8 @@ class Result:
     type: str
     duration_ms: int
     details: str
-    # Raw process exit code for command checks; None when no process ran
-    # (file/http/browser checks, timeouts, blocked checks). Evidence only:
-    # the verdict still comes from status, never from this field alone.
+    # Raw process exit code for command checks when observed, including cleanup.
+    # The verdict comes from status independently of this evidence.
     exit_code: int | None = None
 
     def json(self):
@@ -86,7 +85,8 @@ def _run_file(check: dict, root: Path, _options: _CheckOptions) -> tuple[bool, s
     return True, "File existence assertion"
 
 
-def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool, str]:
+def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool | None, str, int | None]:
+    # None indicates the command check was blocked.
     allow_exec, deadline = options.allow_exec, options.deadline
     sandbox, docker_image = options.sandbox, options.docker_image
     if not allow_exec:
@@ -100,6 +100,7 @@ def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool,
             from .control import current
             control = current.get()
             if control and control.check_backend is not None:
+                sandbox = control.check_backend.name
                 command = control.check_backend.prepare(command, root, writable=False)
             elif sandbox == "docker":
                 command = docker_argv(command, root, image=docker_image, writable=False)
@@ -122,7 +123,10 @@ def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool,
                     previous = chunk[-max(0, len(target) - 1):] if len(target) > 1 else ""
         output = redact(output)
         if outcome.timed_out:
-            return False, f"Timed out: command process tree terminated after {timeout:.2f}s"
+            return False, f"Timed out: command process tree terminated after {timeout:.2f}s", outcome.returncode
+        if sandbox == "docker" and outcome.returncode in (125, 126, 127):
+            # Docker uses these codes for daemon and command launch errors.
+            return None, f"Docker exit {outcome.returncode}: command execution unconfirmed; tail: {output}", outcome.returncode
         success = outcome.returncode == check.get("exit_code", 0)
         if "contains" in check:
             success = success and matched
@@ -252,7 +256,7 @@ def is_registered_check(kind: object) -> bool:
 
 def _run(check: dict, root: Path, allow_exec: bool, allow_network: bool = False,
          deadline: float | None = None, sandbox: str = "host", docker_image: str = "python:3.13-slim",
-         trace_dir: Path | None = None) -> tuple[bool, str]:
+         trace_dir: Path | None = None) -> tuple[bool, str] | tuple[bool | None, str, int | None]:
     handler = _check_handler(check["type"])
     if handler is None:
         raise ConfigError(f"Unsupported check type: {check['type']}")
@@ -276,7 +280,7 @@ def run_checks(checks: list[dict], root: Path, allow_exec: bool = False, only: s
             ok, details = outcome[0], outcome[1]
             if len(outcome) > 2 and type(outcome[2]) is int:
                 exit_code = outcome[2]
-            status = "pass" if ok else "fail"
+            status = "blocked" if ok is None else ("pass" if ok else "fail")
             if deadline is not None and time.monotonic() >= deadline:
                 status = "blocked"
                 details = "Verification deadline expired before the check could be accepted"

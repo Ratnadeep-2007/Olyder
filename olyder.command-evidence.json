@@ -1,0 +1,44 @@
+{
+  "goal": "Keep raw timeout and Docker process exit evidence and block unconfirmed Docker command execution",
+  "checks": [
+    {
+      "id": "full-suite",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs"
+      ],
+      "timeout": 300
+    },
+    {
+      "id": "command-regressions",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/test_command_check_evidence.py"
+      ],
+      "timeout": 90
+    },
+    {
+      "id": "command-evidence-guide",
+      "type": "file",
+      "path": "docs/UNIVERSAL_GUIDE.md",
+      "contains": "block the check even when the acceptance spec expects the same number"
+    }
+  ],
+  "limits": {
+    "max_iterations": 1,
+    "max_tokens": 4000,
+    "max_seconds": 960
+  }
+}
