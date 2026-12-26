@@ -99,7 +99,7 @@ class ACPProcessAgent:
 
 async def _run_external(agent_argv: tuple[str, ...], prompt: str) -> str:
     """A real independent ACP v1 conversation: init, session/new, session/prompt."""
-    from acp import PROTOCOL_VERSION, spawn_agent_process
+    from acp import PROTOCOL_VERSION, RequestError, spawn_agent_process
     from acp.interfaces import Client
     from acp.schema import TextContentBlock
 
@@ -112,13 +112,16 @@ async def _run_external(agent_argv: tuple[str, ...], prompt: str) -> str:
             return {"outcome": {"outcome": "cancelled"}}
 
         async def read_text_file(self, *args, **kwargs):
-            raise PermissionError("ACP client filesystem access is not granted")
+            raise RequestError.method_not_found("fs/read_text_file")
 
         async def write_text_file(self, *args, **kwargs):
-            raise PermissionError("ACP client filesystem access is not granted")
+            raise RequestError.method_not_found("fs/write_text_file")
 
         async def create_terminal(self, *args, **kwargs):
-            raise PermissionError("ACP client terminal access is not granted")
+            raise RequestError.method_not_found("terminal/create")
+
+        async def ext_method(self, method, params):
+            raise RequestError.method_not_found(method)
 
     cwd = os.getcwd()  # The parent Olyder execution backend selects this cwd.
     # Agent diagnostics are private and an unread stderr pipe can block its turn.
@@ -160,4 +163,8 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    import logging
+
+    # The SDK can log callbacks and tracebacks. Emit only the runner's result.
+    logging.disable(logging.CRITICAL)
     sys.exit(main())

@@ -6,12 +6,15 @@ import asyncio
 import sys
 from pathlib import Path
 
-from acp import Agent, InitializeResponse, NewSessionResponse, PromptResponse, PROTOCOL_VERSION, run_agent
+from acp import Agent, InitializeResponse, NewSessionResponse, PromptResponse, PROTOCOL_VERSION, RequestError, run_agent
 
 
 class FixtureAgent(Agent):
     def __init__(self):
         self.cwd = None
+
+    def on_connect(self, conn):
+        self.conn = conn
 
     async def initialize(self, protocol_version, **kwargs):
         return InitializeResponse(protocol_version=PROTOCOL_VERSION)
@@ -29,6 +32,14 @@ class FixtureAgent(Agent):
             raise ValueError("Unexpected ACP session")
         if "--noisy-stderr" in sys.argv:
             print("fixture-private-stderr" * 32768, file=sys.stderr, flush=True)
+            for _ in range(12):
+                try:
+                    await self.conn.read_text_file(path="answer.py", session_id=session_id)
+                except RequestError as exc:
+                    if exc.code != -32601:
+                        raise
+                else:
+                    raise ValueError("Client unexpectedly granted a filesystem request")
         if "--refuse" in sys.argv:
             return PromptResponse(stop_reason="refusal")
         answer = 7 if "--wrong-answer" in sys.argv else 42
