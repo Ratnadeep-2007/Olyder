@@ -12,6 +12,14 @@ jobs:
       spec-path: examples/demo-app/olyder.json
       allow-exec: true
 
+  reusable-file-example:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/verify.yml
+    with:
+      spec-path: examples/integrations/olyder.json
+      artifact-name: olyder-integration-example
+
   tests:
     strategy:
       matrix:
@@ -114,6 +122,12 @@ jobs:
         run: python -m pytest -q tests/test_acp_bridge.py
       - name: Existing interoperability and MCP checks
         run: python -m pytest -q tests/test_mcp_hardening.py tests/test_interoperability_diagnostics.py
+
+      - name: Run the documented stdio and SDK examples
+        run: |
+          python examples/integrations/verify_mcp.py
+          python examples/integrations/verify_acp.py
+          python examples/integrations/verify_sdk.py
 
   distribution:
     name: Build and clean-install distribution (${{ matrix.os }})
