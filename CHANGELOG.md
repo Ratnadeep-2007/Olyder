@@ -1,8 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Documented environment-resolved executables in acceptance commands.
+- Added the EGM bridge guide for plan review followed by Olyder verification.
+- Added a runnable local version of the GitHub Actions starter and checked
+  local links in the active guides.
+
 ## 0.5.3 — 2026-12-23
 
-- Skill-first flow: the agent drafts acceptance checks from your task and gets one approval, instead of you hand-writing olyder.json. Reports now show each command check's raw exit code and full output as evidence (evidence schema v2).
+- Skill-first flow: the agent drafts acceptance checks from your task and gets one approval, instead of you hand-writing olyder.json. Reports now show each command check's raw exit code and an output tail as evidence (evidence schema v2).
 - Closed a copy-time timing gap: a file mutated during the apply copy is now caught before unverified bytes reach your project, and the verification harness proves it holds exactly the validated proposal.
 - GitHub Actions workflows updated to Node 24 majors.
 
@@ -55,14 +62,16 @@
   authorization; committing this candidate alone does not publish it.
 
 
-## Unreleased v0.5 foundations (not release-ready)
+## Development history before 0.5.0
+
+### v0.5 foundations
 
 - Explicit schema-2 requirement coverage and subset/critic completion guards.
 - Decimal ledger library and opt-in progress-aware retry modes.
 - Conservative adapter flags and evidence in all report formats.
-- Runtime monetary integration, detached harness, durable recovery and paired benchmarks remain outstanding.
+- At this checkpoint, runtime monetary integration, the detached harness, durable recovery, and paired benchmarks were still planned.
 
-## Unreleased universal engine
+### Universal engine
 
 - Versioned adapter/backend/model/verifier/event interfaces and protected SDK orchestration.
 - Detached acceptance snapshots, source application checks and explicit plugin permissions.

@@ -50,6 +50,9 @@ call, or executable check.
 Both workflows install `olyder==0.5.0` from PyPI. For a local trial,
 install the same version and run `olyder verify` against your spec.
 
+Try the [sample project](../examples/github-actions/README.md) locally before
+copying the spec into another repository.
+
 ## Make it a required check
 
 Once the first run succeeds, configure your branch rules to require the
