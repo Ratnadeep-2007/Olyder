@@ -10,7 +10,7 @@ from . import __version__
 from .config import DEFAULT, ConfigError, load_spec
 from .engine import plan
 from .models import ModelError
-from .privacy import redact_values
+from .privacy import redact, redact_values
 from .quota import Budget, QuotaExceeded
 
 
@@ -405,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
             'artifact_status':result.get('artifact_status'),"agent_usage": result.get("agent_usage"), "paths": result["paths"]}, indent=2))
         return 0 if result["status"] == "passed" else 1
     except (ConfigError, FileNotFoundError, ModelError, QuotaExceeded, ValueError, OSError, RuntimeError) as exc:
-        print(f"Olyder error: {exc}", file=sys.stderr)
+        print(f"Olyder error: {redact(str(exc))}", file=sys.stderr)
         return 2
 
 
