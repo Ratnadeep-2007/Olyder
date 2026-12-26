@@ -144,6 +144,9 @@ When report generation is blocked, inspect the CLI stop reason and check disk
 space and output permissions. Report files are staged before publication. A
 write failure during staging preserves the last complete report. Compare its
 run ID with the current run before relying on it. JSON is published last.
+A report that exceeds the verification deadline during staging cannot publish
+a PASS. If replacing an output file fails, Olyder attempts to restore the
+formats already replaced. Use a unique output directory for concurrent runs.
 
 JSON/Markdown/HTML report goal, spec digest, run ID, requirement coverage, full-suite status, trusted manifest, selected checks, progress, resource duration, observations, uncertainty, application status and exact stop reason. Reports and traces may contain sensitive data. Do not publish them without review. HTML escapes all metadata and test output and uses no gradients.
 

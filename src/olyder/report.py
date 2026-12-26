@@ -4,6 +4,8 @@ from __future__ import annotations
 import html
 import json
 import re
+import shutil
+import time
 from tempfile import TemporaryDirectory
 from collections import Counter
 from pathlib import Path
@@ -41,7 +43,12 @@ def _evidence_summary(checks: list, metrics: dict, requirements: dict) -> list[s
     return summary
 
 
-def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | None = None) -> dict[str, str]:
+class ReportDeadlineExceeded(TimeoutError):
+    """The acceptance report was not published before the deadline."""
+
+
+def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | None = None,
+                deadline: float | None = None) -> dict[str, str]:
     report=_safe_values(report)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     json_path, md_path, html_path = (output_dir / n for n in ("report.json", "report.md", "report.html"))
@@ -126,9 +133,26 @@ def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | No
     # machine-readable report last so readers can use it as the completion record.
     with TemporaryDirectory(prefix=".olyder-report-", dir=output_dir) as temporary:
         staging = Path(temporary)
+        previous = staging / "previous"
+        previous.mkdir()
         for destination, payload in payloads.items():
             (staging / destination.name).write_text(payload, encoding="utf-8")
-        for destination in payloads:
-            (staging / destination.name).replace(destination)
+            if destination.exists() or destination.is_symlink():
+                shutil.copy2(destination, previous / destination.name, follow_symlinks=False)
+        if deadline is not None and time.monotonic() >= deadline:
+            raise ReportDeadlineExceeded("Report staging exceeded the verification deadline")
+        published = []
+        try:
+            for destination in payloads:
+                (staging / destination.name).replace(destination)
+                published.append(destination)
+        except OSError:
+            for destination in reversed(published):
+                backup = previous / destination.name
+                if backup.exists() or backup.is_symlink():
+                    backup.replace(destination)
+                else:
+                    destination.unlink()
+            raise
     return {"json": str(json_path), "markdown": str(md_path), "html": str(html_path),
             **{name: str(path) for name, path in export_paths.items()}}
