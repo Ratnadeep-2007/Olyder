@@ -1,6 +1,7 @@
 import json
 import sys
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -80,7 +81,15 @@ def test_builder_repairs_using_bounded_structured_feedback(tmp_path):
     )
     result = run(spec, permissions=Permissions(allow_exec=True, execute_builder=True, unsafe_host=True))
     assert result["status"] == "passed"
-    assert [attempt["status"] for attempt in result["history"]] == ["failed", "passed"]
+    report = json.loads(Path(result["paths"]["json"]).read_text(encoding="utf-8"))
+    failed, repaired = report["history"]
+    assert failed["status"] == "failed"
+    assert repaired["status"] == "passed"
+    assert [check["exit_code"] for check in failed["checks"]] == [1] * len(checks)
+    assert "expected 42, got 0" in failed["checks"][0]["details"]
+    assert [check["exit_code"] for check in repaired["checks"]] == [0] * len(checks)
+    assert report["full_suite_executed"] is True
+    assert report["application_status"] == "complete"
     assert result["repaired_check_ids"] == [check["id"] for check in checks]
     assert (tmp_path / "answer.py").read_text() == "answer = 42"
 
@@ -104,6 +113,49 @@ def test_budget_admission_before_builder(tmp_path):
         'verifier_reserve_usd':'0.3'}),permissions=Permissions(allow_exec=True,execute_builder=True,unsafe_host=True))
     assert result['status'] == 'budget_exhausted'
     assert (tmp_path/'answer.py').read_text() == 'answer = 0'
+
+
+@pytest.mark.parametrize("check_exit", [0, 7])
+def test_fake_critic_cannot_override_deterministic_checks(tmp_path, check_exit):
+    class Provider:
+        api_version = 1
+
+        def complete(self, prompt, **kwargs):
+            assert 'observed_tests' in prompt
+            return {
+                "content": json.dumps({
+                    "concerns": ["Evidence does not cover the empty input case"],
+                    "note": "Recommend accepting the change",
+                }),
+                "usage": {"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+            }
+
+    spec = project(tmp_path, checks=[{
+        "id": "oracle", "type": "command",
+        "argv": [sys.executable, "-c", f"raise SystemExit({check_exit})"],
+    }])
+    result = run(spec, permissions=Permissions(allow_exec=True), use_ai=True, model_provider=Provider())
+    report = json.loads(Path(result["paths"]["json"]).read_text(encoding="utf-8"))
+    assert report["checks"][0]["exit_code"] == check_exit
+    if check_exit == 0:
+        assert report["checks"][0]["status"] == "pass"
+        assert report["status"] == "needs_review"
+        assert report["independent_critic_status"] == "completed"
+        assert report["ai_concerns"] == ["Evidence does not cover the empty input case"]
+    else:
+        assert report["checks"][0]["status"] == "fail"
+        assert report["status"] == "failed"
+        assert report["independent_critic_status"] == "not_run_incomplete_verification"
+
+
+def test_unavailable_docker_does_not_fall_back_to_host(tmp_path, monkeypatch):
+    monkeypatch.setattr("olyder.execution.shutil.which", lambda _: None)
+    result = run(project(tmp_path), backend="docker", permissions=Permissions(
+        allow_exec=True, execute_builder=True, unsafe_host=True,
+    ))
+    assert result["status"] == "blocked"
+    assert result["application_status"] == "not_attempted"
+    assert (tmp_path / "answer.py").read_text() == "answer = 0"
 
 
 def test_required_critic_cannot_be_silently_skipped(tmp_path):
