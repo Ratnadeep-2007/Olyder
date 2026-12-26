@@ -1,6 +1,6 @@
 # Current limitations and unsupported capabilities
 
-Olyder `0.5.0` is a public release on PyPI. The available verification evidence covers
+Olyder is distributed on PyPI. The available verification evidence covers
 the checks and environments described below.
 
 - No live Codex/OpenCode/Claude provider-account study, invoice API reconciliation, or provider-enforced gateway cap was run. Claude is not installed locally. CLI usage can be partial; model identity used for pricing may be requested rather than independently observed. Monetary admission is USD-only and local/soft. strict means stop on unknown settlement, not a hard spending guarantee.
@@ -17,3 +17,7 @@ the checks and environments described below.
 - The offline pilot compares deterministic fixtures, not model intelligence or market-wide efficiency. Browser/service-dependent pilot rows are explicitly skipped. Positive actual provider billing is unknown, so no solves-per-dollar or cost-saving percentage is reported. Official Harbor/SWE-bench runs were not performed.
 - Per-run environment metadata records Python/OS and adapter/provider observations, but does not independently probe every agent binary/model version. Pin these externally for live studies. Calling an arbitrary plugin with --version could itself execute untrusted code and is not done automatically.
 - Local Windows lacks symlink-creation privilege: the two original fixture failures are retained. Hosted Windows/Ubuntu/macOS evidence is tracked separately. Passing declared tests is neither exhaustive security assurance nor proof that undeclared real-world requirements are fulfilled.
+
+For setup and incident diagnostics, start with the [support guide](SUPPORT.md).
+Doctor detects local executables and validates the default spec. It does not
+start arbitrary agents, probe the Docker daemon, or contact model providers.
