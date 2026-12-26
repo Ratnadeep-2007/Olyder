@@ -230,12 +230,14 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
     deadline=started+limits.get('max_seconds',600)
     events=[]
     def emit(event):
+        event = {**event, 'run_id': run_id}
         if len(events)<1000:
             events.append(event)
         if sink:
             sink(event)
     control=RunControl(deadline, cancelled=lambda: store.read(run_id).get('cancel_requested',False),
                        sink=emit, model_provider=model_provider)
+    control.emit('run_started')
     result={'schema_version':2,'goal':spec.goal,'spec_sha256':spec.digest,'run_id':run_id,'status':'blocked',
             'checker_sha256':state['checker_sha256'],
             'check_evidence_schema_version': CHECK_EVIDENCE_SCHEMA_VERSION,
@@ -498,6 +500,7 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
     finally:
         result['wall_seconds']=time.monotonic()-started
         checkpoint('completed',result=result)
+    control.emit('run_finished', status=result['status'])
     return result
 
 
