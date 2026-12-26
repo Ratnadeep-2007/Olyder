@@ -4,10 +4,11 @@ from __future__ import annotations
 import html
 import json
 import re
+from tempfile import TemporaryDirectory
 from collections import Counter
 from pathlib import Path
 
-from .privacy import redact_values
+from .privacy import redact, redact_values
 
 
 def _safe_values(value):
@@ -40,11 +41,10 @@ def _evidence_summary(checks: list, metrics: dict, requirements: dict) -> list[s
     return summary
 
 
-def save_report(report: dict, output_dir: Path) -> dict[str, str]:
+def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | None = None) -> dict[str, str]:
     report=_safe_values(report)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     json_path, md_path, html_path = (output_dir / n for n in ("report.json", "report.md", "report.html"))
-    json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     metadata = {k: report[k] for k in (
         "requirement_coverage", "verification_profile_evidence", "independent_critic_status", "selected_checks",
         "full_suite_selected", "full_suite_executed", "policy", "stop_reason", "acceptance_integrity",
@@ -97,7 +97,6 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
         md.extend(["", "## Execution isolation", "", "```json",
                    json.dumps(report["execution_isolation"], indent=2), "```"])
     md.extend(["", "## Acceptance and policy evidence", "", "```json", json.dumps(metadata, indent=2), "```"])
-    md_path.write_text("\n".join(line.rstrip() for line in md) + "\n", encoding="utf-8")
     e = html.escape
     rows = "\n".join(f"<tr><td>{e(str(c['id']))}</td><td class='{e(c['status'])}'>{e(c['status'])}</td><td>{e(str(c['type']))}</td><td class='mono'>{e(str(c['exit_code'])) if type(c.get('exit_code')) is int else '—'}</td><td>{e(str(c['duration_ms']))} ms</td><td><pre>{e(str(c['details']))}</pre></td></tr>" for c in checks)
     summary_rows = "".join(f"<li>{e(line)}</li>" for line in summary)
@@ -115,5 +114,21 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
 <h2>Acceptance tests</h2><table><thead><tr><th>Scenario</th><th>Status</th><th>Type</th><th>Exit code</th><th>Duration</th><th>Evidence (raw output tail)</th></tr></thead><tbody>{rows}</tbody></table>
 <h2>Detailed metrics</h2>{metrics_note}<pre>{metrics_text}</pre>
 <h2>Independent verifier</h2><p>{e(report.get('verifier_note',''))}</p><h2>Source evidence</h2><ul>{source_rows}</ul><h2>Coding-agent usage (post-hoc, not a provider quota)</h2><pre>{e(json.dumps(report.get("agent_usage", {}), indent=2))}</pre><h2>Execution isolation</h2><pre>{e(json.dumps(report.get("execution_isolation", {}), indent=2))}</pre><h2>Acceptance and policy evidence</h2><pre>{e(json.dumps(metadata, indent=2))}</pre><h2>Scope</h2><p>Only defined acceptance checks are covered. This report does not establish production security or full real-world correctness.</p></body></html>'''
-    html_path.write_text(page, encoding="utf-8")
-    return {"json": str(json_path), "markdown": str(md_path), "html": str(html_path)}
+    exports = exported or {}
+    export_paths = {name: output_dir / (name + ".txt") for name in exports}
+    payloads = {
+        **{path: redact(exports[name]) for name, path in export_paths.items()},
+        md_path: "\n".join(line.rstrip() for line in md) + "\n",
+        html_path: page,
+        json_path: json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+    }
+    # Complete every write before replacing the previous reports. Publish the
+    # machine-readable report last so readers can use it as the completion record.
+    with TemporaryDirectory(prefix=".olyder-report-", dir=output_dir) as temporary:
+        staging = Path(temporary)
+        for destination, payload in payloads.items():
+            (staging / destination.name).write_text(payload, encoding="utf-8")
+        for destination in payloads:
+            (staging / destination.name).replace(destination)
+    return {"json": str(json_path), "markdown": str(md_path), "html": str(html_path),
+            **{name: str(path) for name, path in export_paths.items()}}
