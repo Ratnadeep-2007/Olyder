@@ -1,5 +1,7 @@
 # Realistic scenario examples and measurable outcomes
 
+Use the [integration sample](../examples/integrations/README.md) to run the SDK, MCP client, ACP editor fixture, and reusable workflow against one contract.
+
 Olyder does not infer that an idea is good merely because code compiles. Requirements must become observable acceptance checks. These examples require test/staging systems and configured dependencies.
 
 ## E-commerce checkout
