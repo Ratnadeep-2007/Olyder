@@ -138,6 +138,19 @@ The SDK, CLI report, MCP verifier, and loopback HTTP verification use the same
 row format. Check details are human-readable and may be redacted or shortened.
 A partial run cannot pass, and an unselected check provides no new observation.
 
+## Portable workspaces
+
+Use an argv array with each path as one item. Paths containing spaces need no
+extra shell quoting inside the JSON string. The protected snapshot preserves
+file bytes, including LF and CRLF, and preserves executable bits on POSIX.
+Windows does not provide POSIX executable bits. Setup writes the packaged
+skill with LF and rejects nested junctions and symlinks.
+
+On Windows with legacy path limits, a long path can fail before verification
+when the operating system cannot create it. Use a shorter checkout root or
+an environment that supports long paths. CI reporting separates runtime
+capability skips from passing assertions.
+
 ## Reports and compatibility
 
 JSON/Markdown/HTML report goal, spec digest, run ID, requirement coverage, full-suite status, trusted manifest, selected checks, progress, resource duration, observations, uncertainty, application status and exact stop reason. Reports and traces may contain sensitive data. Do not publish them without review. HTML escapes all metadata and test output and uses no gradients.

@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 
 from .config import ConfigError
+from .workspace import _link
 
 _LOCAL = {
     "opencode": (".opencode/skills/olyder/SKILL.md", ".agents/skills/olyder/SKILL.md"),
@@ -42,6 +43,13 @@ def skill_paths(target: str, project: str | Path = ".", *, global_scope: bool = 
     return tuple(dict.fromkeys(root / relative for t in targets for relative in lookup[t]))
 
 
+def _existing_link(path: Path) -> bool:
+    try:
+        return _link(path)
+    except FileNotFoundError:
+        return False
+
+
 def install_skill(target: str, project: str | Path = ".", *, global_scope: bool = False,
                   force: bool = False, repeatable: bool = False) -> list[tuple[str, Path]]:
     paths = skill_paths(target, project, global_scope=global_scope)
@@ -52,8 +60,8 @@ def install_skill(target: str, project: str | Path = ".", *, global_scope: bool 
         # Do not follow a workspace-supplied symlink into an unexpected directory.
         root = Path.home().expanduser().resolve() if global_scope else Path(project).expanduser().resolve()
         chain = [path, *(p for p in path.parents if p != root and root in p.parents)]
-        if any(p.is_symlink() for p in chain):
-            conflicts.append(str(path) + " (symlinked path)")
+        if any(_existing_link(p) for p in chain):
+            conflicts.append(str(path) + " (symlinked or reparse-point path)")
             continue
         if path.exists():
             if path.is_dir():
