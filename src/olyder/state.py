@@ -76,6 +76,8 @@ class RunStore:
             if row is None or len(row[0]) > 8_000_000:
                 raise StateError('Run not found or checkpoint exceeds size bound')
             data=json.loads(row[0])
+            if not isinstance(data, dict):
+                raise StateError('Corrupt run checkpoint')
             if data.get('schema_version') != 1 or data.get('run_id') != identifier:
                 raise StateError('Incompatible checkpoint schema')
             return data
