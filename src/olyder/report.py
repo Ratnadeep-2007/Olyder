@@ -109,10 +109,42 @@ def save_report(report: dict, output_dir: Path) -> dict[str, str]:
     metrics_note = f"<p>{e(coverage_note)}</p>" if coverage_note else ""
     source_rows = "".join(f"<li>{e(s['url'])}: {e(s['status'])}</li>" for s in report.get("sources", []))
     page = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Olyder Verification Report</title><style>
-:root{{color-scheme:light dark}} body{{font:15px/1.55 system-ui,-apple-system,sans-serif;max-width:1100px;margin:36px auto;padding:0 20px}} h1{{font-size:1.9rem}}.subtle{{color:gray}}.stat{{display:inline-block;padding:10px 18px;border:1px solid #8886;border-radius:8px;margin-right:8px}}table{{border-collapse:collapse;width:100%;margin-top:18px}}th,td{{border-bottom:1px solid #8885;padding:10px;text-align:left;vertical-align:top}}.pass{{color:#24874e;font-weight:700}}.fail{{color:#bf4236;font-weight:700}}.blocked{{color:#bc8225;font-weight:700}}pre{{white-space:pre-wrap;word-break:break-word;margin:0}}.mono{{font-family:ui-monospace,monospace}}small{{color:gray}}
+:root {{
+  color-scheme: light;
+  --page: #ffffff; --text: #172033; --muted: #435168;
+  --pass: #12633b; --fail: #a22527; --blocked: #765000;
+}}
+@media (prefers-color-scheme: dark) {{
+  :root {{
+    color-scheme: dark;
+    --page: #141922; --text: #f3f6fa; --muted: #bdc8d9;
+    --pass: #8ee8af; --fail: #ffa8ad; --blocked: #f9d078;
+  }}
+}}
+body {{
+  background: var(--page); color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, sans-serif;
+  max-width: 1100px; margin: 36px auto; padding: 0 20px; overflow-wrap: anywhere;
+}}
+h1 {{ font-size: 1.9rem }}
+.subtle, small {{ color: var(--muted) }}
+.stat {{
+  display: inline-block; padding: 10px 18px;
+  border: 1px solid #8886; border-radius: 8px; margin-right: 8px;
+}}
+.table-scroll {{ overflow-x: auto }}
+.table-scroll:focus-visible {{ outline: 2px solid var(--text); outline-offset: 2px }}
+table {{ border-collapse: collapse; width: 100%; min-width: 36rem; margin-top: 18px }}
+th, td {{ border-bottom: 1px solid #8885; padding: 10px; text-align: left; vertical-align: top }}
+.pass, .fail, .blocked {{ font-weight: 700 }}
+.pass {{ color: var(--pass) }}
+.fail {{ color: var(--fail) }}
+.blocked {{ color: var(--blocked) }}
+pre {{ white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 }}
+.mono {{ font-family: ui-monospace, monospace }}
 </style></head><body><h1>Olyder</h1><p class="subtle">Independent, evidence-based verification report</p><h2>{e(report.get('goal',''))}</h2><p><span class="stat">Status: <strong>{e(report.get('status',''))}</strong></span><span class="stat">Attempts: {e(str(report.get('attempts',0)))}</span><span class="stat">Model tokens: {e(str(report.get('budget',{}).get('spent',0)))}</span></p><p><small>Acceptance specification: {e(report.get('spec_sha256',''))}</small></p>
 <h2>Evidence summary</h2><ul>{summary_rows}</ul>{unresolved_section}
-<h2>Acceptance tests</h2><table><thead><tr><th>Scenario</th><th>Status</th><th>Type</th><th>Exit code</th><th>Duration</th><th>Evidence (raw output tail)</th></tr></thead><tbody>{rows}</tbody></table>
+<h2 id="acceptance-tests">Acceptance tests</h2><div class="table-scroll" role="region" aria-labelledby="acceptance-tests" tabindex="0"><table><thead><tr><th>Scenario</th><th>Status</th><th>Type</th><th>Exit code</th><th>Duration</th><th>Evidence (raw output tail)</th></tr></thead><tbody>{rows}</tbody></table></div>
 <h2>Detailed metrics</h2>{metrics_note}<pre>{metrics_text}</pre>
 <h2>Independent verifier</h2><p>{e(report.get('verifier_note',''))}</p><h2>Source evidence</h2><ul>{source_rows}</ul><h2>Coding-agent usage (post-hoc, not a provider quota)</h2><pre>{e(json.dumps(report.get("agent_usage", {}), indent=2))}</pre><h2>Execution isolation</h2><pre>{e(json.dumps(report.get("execution_isolation", {}), indent=2))}</pre><h2>Acceptance and policy evidence</h2><pre>{e(json.dumps(metadata, indent=2))}</pre><h2>Scope</h2><p>Only defined acceptance checks are covered. This report does not establish production security or full real-world correctness.</p></body></html>'''
     html_path.write_text(page, encoding="utf-8")
