@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import stat
+from contextlib import contextmanager
 from pathlib import Path
 
 from .config import safe_path
@@ -26,16 +27,40 @@ class WorkspaceViolation(RuntimeError):
     pass
 
 
-def _read_regular(path, limit=100_000_000):
-    flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_NONBLOCK',0)|getattr(os,'O_BINARY',0)
-    descriptor=os.open(path,flags)
-    with os.fdopen(descriptor,'rb') as source:
-        if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+@contextmanager
+def _open_regular(path, limit):
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0) | getattr(os, 'O_BINARY', 0)
+    descriptor = os.open(path, flags)
+    with os.fdopen(descriptor, 'rb') as source:
+        metadata = os.fstat(source.fileno())
+        if not stat.S_ISREG(metadata.st_mode):
             raise WorkspaceViolation('Only regular workspace files are allowed')
-        data=source.read(limit+1)
-        if len(data)>limit:
+        if metadata.st_size > limit:
             raise WorkspaceViolation('File exceeds snapshot byte bound')
+        yield source, metadata.st_size
+
+
+def _read_regular(path, limit=100_000_000):
+    with _open_regular(path, limit) as (source, size):
+        # Read validated bytes before opening the destination for replacement.
+        data = source.read(size + 1)
+        if len(data) != size:
+            raise WorkspaceViolation('File size changed during snapshot')
         return data
+
+
+def _hash_regular(path, limit):
+    digest = hashlib.sha256()
+    with _open_regular(path, limit) as (source, size):
+        remaining = size
+        while chunk := source.read(min(512 * 1024, remaining + 1)):
+            remaining -= len(chunk)
+            if remaining < 0:
+                raise WorkspaceViolation('File size changed during snapshot')
+            digest.update(chunk)
+        if remaining:
+            raise WorkspaceViolation('File size changed during snapshot')
+    return digest.hexdigest(), size
 
 
 def directories(root, *, include_secrets=False):
@@ -104,11 +129,11 @@ def tree(root: Path, *, max_bytes=100_000_000, include_secrets=False) -> dict[st
             p = parent/name
             if not stat.S_ISREG(p.lstat().st_mode):
                 raise WorkspaceViolation('Special workspace file rejected: '+p.relative_to(root).as_posix())
-            size = p.stat().st_size
+            if len(result) >= 20000:
+                raise WorkspaceViolation('Workspace snapshot exceeds 20000 files')
+            digest, size = _hash_regular(p, max_bytes - total)
+            result[p.relative_to(root).as_posix()] = digest
             total += size
-            if total > max_bytes or len(result) >= 20000:
-                raise WorkspaceViolation('Workspace snapshot exceeds 100 MB / 20000 files')
-            result[p.relative_to(root).as_posix()] = hashlib.sha256(_read_regular(p,max_bytes)).hexdigest()
     return result
 
 
