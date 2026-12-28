@@ -19,45 +19,46 @@ def _json(value, *args, **kwargs):
 
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="olyder", description="Independent verification and bounded AI repair loops")
+    p = argparse.ArgumentParser(prog="olyder", description="Independent verification and bounded AI repair loops",
+                                epilog="Example: olyder demo")
     p.add_argument("--version", action="version", version=f"Olyder {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser('doctor',help='Read-only setup and capability diagnostics')
-    demo = sub.add_parser("demo", help="Run a built-in offline verification example")
+    sub.add_parser('doctor', epilog="Example: olyder doctor",help='Read-only setup and capability diagnostics')
+    demo = sub.add_parser("demo", epilog="Example: olyder demo --fail", help="Run a built-in offline verification example")
     demo.add_argument("--fail", action="store_true", help="Show an intentionally failing example")
     demo.add_argument("--output", type=Path, help="Write reports to this directory")
-    bench=sub.add_parser('bench',help='Run offline paired executable fixtures; never calls paid agents')
+    bench=sub.add_parser('bench', epilog="Example: olyder bench --repetitions 1",help='Run offline paired executable fixtures; never calls paid agents')
     bench.add_argument('--output',default='.olyder/benchmark.json')
     bench.add_argument('--repetitions',type=int,default=3)
     bench.add_argument('--repository',default='.',help='Olyder Git clone containing the pinned v0.4 commit')
-    reconcile=sub.add_parser('reconcile',help='Record an explicit user-provided billing receipt')
+    reconcile=sub.add_parser('reconcile', epilog="Example: olyder reconcile RUN_ID REQUEST_ID --amount-usd 1.00 --reference RECEIPT",help='Record an explicit user-provided billing receipt')
     reconcile.add_argument('run_id');reconcile.add_argument('request_id')
     reconcile.add_argument('--workspace',default='.')
     reconcile.add_argument('--amount-usd',required=True)
     reconcile.add_argument('--reference',required=True)
-    prune=sub.add_parser('prune',help='List expired completed run artifacts; deletion needs --apply')
+    prune=sub.add_parser('prune', epilog="Example: olyder prune --older-than-days 30",help='List expired completed run artifacts; deletion needs --apply')
     prune.add_argument('--workspace',default='.')
     prune.add_argument('--older-than-days',type=int,default=30)
     prune.add_argument('--apply',action='store_true')
     for command in ('status','resume','cancel','report'):
-        c=sub.add_parser(command)
+        c=sub.add_parser(command, epilog=f"Example: olyder {command} RUN_ID")
         c.add_argument('run_id')
         c.add_argument('--workspace',default='.')
         if command=='resume':
             c.add_argument('--allow-exec',action='store_true')
             c.add_argument('--recover',action='store_true',help='Reverify a checkpointed completed proposal; never replay a builder')
-    api=sub.add_parser('serve',help='Optional authenticated loopback read API')
+    api=sub.add_parser('serve', epilog="Example: olyder serve --workspace . --port 8765",help='Optional authenticated loopback read API')
     api.add_argument('--workspace',default='.')
     api.add_argument('--port',type=int,default=8765)
-    init = sub.add_parser("init", help="Generate a starter acceptance specification")
+    init = sub.add_parser("init", epilog="Example: olyder init .", help="Generate a starter acceptance specification")
     init.add_argument("directory", nargs="?", default=".")
     init.add_argument("--force", action="store_true")
-    profile_plan = sub.add_parser("profile-plan", help="Preview requirement profiles and intermediate check selection without execution")
+    profile_plan = sub.add_parser("profile-plan", epilog="Example: olyder profile-plan --changed-path app.py", help="Preview requirement profiles and intermediate check selection without execution")
     profile_plan.add_argument("--spec", default="olyder.json")
     profile_plan.add_argument("--changed-path", action="append", default=[], help="Explicit normalized repository-relative changed path; repeatable")
     profile_plan.add_argument("--failed-check", action="append", default=[], help="Previously failed check ID; repeatable")
     for name in ("plan", "idea", "verify", "run"):
-        s = sub.add_parser(name)
+        s = sub.add_parser(name, epilog=f"Example: olyder {name} --spec olyder.json")
         s.add_argument("--spec", default="olyder.json")
         s.add_argument("--output", default=".olyder",
                        help="Report directory relative to the current directory (default: .olyder)")
@@ -85,19 +86,19 @@ def parser() -> argparse.ArgumentParser:
                            help="Explicitly permit a builder to run on the host without OS isolation")
             s.add_argument("--docker-network", choices=["none", "bridge"], default="none",
                            help="Container egress: bridge is unrestricted (requires --allow-network)")
-    skill = sub.add_parser("install-skill", help="Install Olyder skill locally or globally")
+    skill = sub.add_parser("install-skill", epilog="Example: olyder install-skill --target codex", help="Install Olyder skill locally or globally")
     skill.add_argument("--target", choices=["claude", "codex", "opencode", "antigravity", "gemini", "both", "all"], default="both")
     skill.add_argument("--project", default=".")
     skill.add_argument("--global", "-g", dest="global_scope", action="store_true", help="Make the skill available in all projects")
     skill.add_argument("--force", action="store_true", help="Overwrite a customized existing skill")
-    setup = sub.add_parser("setup", help="Set up Olyder skills for one or every coding editor")
+    setup = sub.add_parser("setup", epilog="Example: olyder setup codex", help="Set up Olyder skills for one or every coding editor")
     setup.add_argument("editor", nargs="?", choices=["antigravity", "gemini", "opencode", "codex", "claude", "all"], default="all")
     setup.add_argument("--project", default=".")
     setup.add_argument("--global", "-g", dest="global_scope", action="store_true", help="Install once for all your projects")
     setup.add_argument("--force", action="store_true", help="Overwrite a customized existing skill")
-    acp = sub.add_parser("acp", help="Run optional read-only ACP v1 editor bridge over stdio")
+    acp = sub.add_parser("acp", epilog="Example: olyder acp --workspace .", help="Run optional read-only ACP v1 editor bridge over stdio")
     acp.add_argument("--workspace", default=".")
-    mcp = sub.add_parser("mcp", help="Run read-only-by-default MCP JSON-RPC server over stdio")
+    mcp = sub.add_parser("mcp", epilog="Example: olyder mcp --workspace .", help="Run read-only-by-default MCP JSON-RPC server over stdio")
     mcp.add_argument("--workspace", default=".")
     mcp.add_argument("--task-agent")
     mcp.add_argument("--task-session")
@@ -108,11 +109,20 @@ def parser() -> argparse.ArgumentParser:
     mcp.add_argument('--unsafe-host',action='store_true')
     mcp.add_argument('--sandbox',choices=['host','docker'],default='host')
     mcp.add_argument('--docker-image',default='python:3.13-slim')
-    agents = sub.add_parser("agent", help="Manage workspace agent sessions and task delivery")
+    agents = sub.add_parser("agent", epilog="Example: olyder agent list", help="Manage workspace agent sessions and task delivery")
     agent_ops = agents.add_subparsers(dest="agent_operation", required=True)
+    agent_examples = {
+        "list": "", "register": "BUILDER --session SESSION",
+        "role": "BUILDER --role builder", "disconnect": "BUILDER",
+        "route": "--role builder", "inbox": "BUILDER --session SESSION",
+        "ack": "BUILDER MESSAGE_ID --session SESSION",
+        "discover-herdr": "--herdr-workspace WORKSPACE_ID",
+        "enroll-herdr": "BUILDER --herdr-workspace WORKSPACE_ID --pane PANE_ID",
+        "push-herdr": "BUILDER",
+    }
     for name in ("list", "register", "role", "disconnect", "route", "inbox", "ack",
                  "discover-herdr", "enroll-herdr", "push-herdr"):
-        operation = agent_ops.add_parser(name)
+        operation = agent_ops.add_parser(name, epilog=f"Example: olyder agent {name} {agent_examples[name]}".rstrip())
         operation.add_argument("--workspace", default=".")
         if name not in ("list", "route", "discover-herdr"):
             operation.add_argument("agent_id")
@@ -132,9 +142,9 @@ def parser() -> argparse.ArgumentParser:
             operation.add_argument("--pane", required=True)
         if name.endswith("-herdr"):
             operation.add_argument("--herdr-bin", default="herdr")
-    task = sub.add_parser("task", help="Coordinate a detached task with an existing coding agent")
+    task = sub.add_parser("task", epilog="Example: olyder task status RUN_ID", help="Coordinate a detached task with an existing coding agent")
     operations = task.add_subparsers(dest="task_operation", required=True)
-    opened = operations.add_parser("open", help="Freeze acceptance inputs and assign a proposal")
+    opened = operations.add_parser("open", epilog="Example: olyder task open --agent-id BUILDER", help="Freeze acceptance inputs and assign a proposal")
     opened.add_argument("--spec", default="olyder.json")
     assignment = opened.add_mutually_exclusive_group(required=True)
     assignment.add_argument("--agent-id")
@@ -142,6 +152,11 @@ def parser() -> argparse.ArgumentParser:
     opened.add_argument("--capability", action="append", default=[])
     opened.add_argument("--sandbox", choices=["host", "docker"], default="host")
     opened.add_argument("--docker-image", default="python:3.13-slim")
+    task_examples = {
+        "status": "RUN_ID", "submit": "RUN_ID --revision REVISION --agent-id BUILDER",
+        "verify": "RUN_ID", "complete": "RUN_ID --revision REVISION",
+        "gate": "RUN_ID --revision REVISION",
+    }
     for name, help_text in (
         ("status", "Read task state and the current proposal revision"),
         ("submit", "Record a proposal revision for verification"),
@@ -149,7 +164,7 @@ def parser() -> argparse.ArgumentParser:
         ("complete", "Approve the verified revision as the controller"),
         ("gate", "Check a current approval without changing task state"),
     ):
-        operation = operations.add_parser(name, help=help_text)
+        operation = operations.add_parser(name, help=help_text, epilog=f"Example: olyder task {name} {task_examples[name]}")
         operation.add_argument("run_id")
         operation.add_argument("--workspace", default=".")
         if name in ("submit", "complete", "gate"):

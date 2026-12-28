@@ -23,40 +23,32 @@ still needed evidence. [ClipVault case study](docs/CLIPVAULT_CASE_STUDY.md)
 
 ## Quick start
 
-Activate a Python 3.11+ virtual environment and install
-[Olyder from PyPI](https://pypi.org/project/Olyder/).
+Start in the project directory. Use Python 3.11 or newer.
+
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install olyder
+.\.venv\Scripts\python.exe -m olyder setup codex
+.\.venv\Scripts\python.exe -m olyder demo
+```
+
+If your installation has `python` but no `py` launcher, use `python -m venv .venv`.
+
+### macOS and Linux
 
 ```sh
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install olyder
+python -m olyder setup codex
 python -m olyder demo
 ```
 
-Using a coding agent? Install the skill into your project (one command;
-`codex`, `antigravity`, and `opencode` work the same way), then ask your
-agent to use it. The agent drafts the checks, you approve them once, and
-Olyder verifies the result with evidence.
+Substitute `claude`, `antigravity`, or `opencode` for `codex` if that is your editor. Ask the agent to draft the Olyder checks, show them for your approval, then build and verify. Repeat verification after a repair against the same approved spec.
 
-```sh
-python -m olyder setup claude
-```
-
-> Use the Olyder skill for this task: draft the acceptance checks, show me
-> the list for approval, then build and verify. Report the verdict with
-> each check's exit code and output.
-
-Open `.olyder/demo/pass/report.html` to see the verdict and the two checks
-behind it. The demo runs offline after installation and needs no API key.
-Use `python -m olyder demo --fail` to see a failed check in
-`.olyder/demo/fail/report.html`.
-Run `python -m olyder --version` to confirm the installed version.
-
-For a new virtual environment, run `python -m venv .venv`, then activate it
-with `source .venv/bin/activate` on macOS or Linux, or
-`.\.venv\Scripts\Activate.ps1` in PowerShell.
-In PowerShell you can also use `.\.venv\Scripts\python.exe` in place of
-`python` in the commands above.
-On Ubuntu without a `python` command, use `python3 -m venv .venv` before
-activating the environment.
+The demo writes `.olyder/demo/pass/report.html` and exits `0`. Add `--fail` to the demo command to get a deliberate failure with exit `1` and a report under `.olyder/demo/fail/`. These commands run offline after installation. Use `python -m olyder --version` to confirm the installed version.
 
 ## See a real test catch a regression
 
