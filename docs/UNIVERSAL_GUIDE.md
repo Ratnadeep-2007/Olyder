@@ -132,8 +132,11 @@ Verification JSON includes `check_evidence_schema_version: 2`. It versions
 the `checks` rows independently from the run report. Each row carries `id`,
 `type`, `status` (`pass`, `fail`, or `blocked`), `duration_ms`, `details`,
 and `exit_code` — the raw process exit code for command checks, or `null`
-when no process ran. The verdict comes from `status`, never from
-`exit_code` alone.
+when no exit code was observed. A command timeout still fails the check and
+records the process exit code observed during cleanup. Docker reserves exit
+codes `125`, `126`, and `127` for daemon or command launch errors. These codes
+block the check even when the acceptance spec expects the same number.
+The verdict comes from `status`.
 The SDK, CLI report, MCP verifier, and loopback HTTP verification use the same
 row format. Check details are human-readable and may be redacted or shortened.
 A partial run cannot pass, and an unselected check provides no new observation.
