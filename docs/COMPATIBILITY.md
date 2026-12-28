@@ -6,7 +6,7 @@ A spec without `schema_version` uses version 1. Existing version 1 checks still 
 
 ## Evidence and recovery
 
-The verification JSON field `check_evidence_schema_version` is independent of the acceptance spec version. Evidence schema 2 adds raw command `exit_code` to check rows. Older reports may omit both fields. A consumer should display missing or `null` exit codes as unknown and use the row?s `status` for its verdict. `olyder report RUN_ID` can read stored legacy evidence. A checkpoint from a different verifier revision or an unsupported workspace schema needs a fresh verification with the original approved spec. Keep the old report for comparison.
+The verification JSON field `check_evidence_schema_version` is independent of the acceptance spec version. Evidence schema 2 adds raw command `exit_code` to check rows. Older reports may omit both fields. A consumer should display missing or `null` exit codes as unknown and use the row's `status` for its verdict. `olyder report RUN_ID` can read stored legacy evidence. A checkpoint from a different verifier revision or an unsupported workspace schema needs a fresh verification with the original approved spec. Keep the old report for comparison.
 
 ## Installed skills
 
