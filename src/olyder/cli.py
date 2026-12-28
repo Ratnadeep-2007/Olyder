@@ -24,7 +24,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"Olyder {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser('doctor',help='Read-only setup and capability diagnostics')
-    demo = sub.add_parser("demo", epilog="Example: olyder demo --fail", help="Run a built-in offline verification example")
+    demo = sub.add_parser("demo", help="Run a built-in offline verification example")
     demo.add_argument("--fail", action="store_true", help="Show an intentionally failing example")
     demo.add_argument("--output", type=Path, help="Write reports to this directory")
     bench=sub.add_parser('bench', epilog="Example: olyder bench --repetitions 1",help='Run offline paired executable fixtures; never calls paid agents')
@@ -176,6 +176,7 @@ def parser() -> argparse.ArgumentParser:
             operation.add_argument("--allow-exec", action="store_true")
             operation.add_argument("--allow-network", action="store_true")
     sub.choices["doctor"].epilog = "Example: olyder doctor"
+    demo.epilog = "Example: olyder demo --fail"
     for command in (opened, operations.choices["verify"], operations.choices["complete"]):
         command.add_argument("--notify-herdr", action="store_true", help="Push a pending message through Herdr")
         command.add_argument("--herdr-bin", default="herdr")
