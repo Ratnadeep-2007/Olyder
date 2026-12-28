@@ -28,7 +28,7 @@ from .models import ModelError
 from .policy import RunPolicy, progress
 from .privacy import redact, redact_values
 from .quota import Budget, QuotaExceeded
-from .report import save_report
+from .report import ReportDeadlineExceeded, save_report
 from .research import collect
 from .state import RunStore
 from .workspace import ProtectedWorkspace, WorkspaceViolation, directories, file_modes, tree
@@ -480,21 +480,24 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
         result['warnings'].append('Event observer failures: '+', '.join(control.observer_errors))
     result['paths']={}
     try:
-        result['paths']=save_report(result,Path(output) if output else spec.root/'.olyder')
+        report_output = Path(output) if output else spec.root / '.olyder'
+        exported = {}
         for name in exporters:
-            if not isinstance(name,str) or not name.replace('-','_').isidentifier():
-                raise ValueError('Invalid exporter name')
+            if not isinstance(name,str) or not name.replace('-','_').isidentifier() or name in ('json','markdown','html'):
+                raise ValueError('Invalid or reserved exporter name')
             from .plugins import export
-            destination=Path(result['paths']['json']).parent/(name+'.txt')
-            destination.write_text(export(name,result),encoding='utf-8')
-            result['paths'][name]=str(destination)
-        result['artifact_status']='complete'
-        if time.monotonic()>=deadline and result['status']=='passed':
+            exported[name] = export(name, result)
+        try:
+            result['paths'] = save_report(result, report_output, exported=exported,
+                                          deadline=deadline if result['status'] == 'passed' else None)
+        except ReportDeadlineExceeded:
             result.update(status='blocked',stop_reason='deadline_exhausted_during_artifacts')
-            save_report(result,Path(output) if output else spec.root/'.olyder')
+            result['paths'] = save_report(result, report_output, exported=exported)
+        result['artifact_status']='complete'
     except Exception as exc:  # noqa: BLE001 -- terminal execution evidence must survive exporter/IO failures
         result.update(artifact_status='failed',artifact_error=type(exc).__name__,
-                      status='blocked',execution_stop_reason=result['stop_reason'],stop_reason='artifact_generation_failed')
+                      status='blocked',execution_stop_reason=result['stop_reason'],stop_reason='artifact_generation_failed',
+                      verifier_note='Could not publish verification reports. Check output permissions and free disk space.')
     finally:
         result['wall_seconds']=time.monotonic()-started
         checkpoint('completed',result=result)
