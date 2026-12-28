@@ -9,11 +9,11 @@ report showing what passed, failed, or was blocked.
 
 ## Use a supported editor skill
 
-Install Olyder 0.5.0 in a Python 3.11+ virtual environment to follow the tested
+Install Olyder in a Python 3.11+ virtual environment to follow the tested
 setup below. From your project root, run the command for your editor.
 
 ```sh
-python -m pip install "olyder==0.5.0"
+python -m pip install olyder
 python -m olyder --version
 ```
 

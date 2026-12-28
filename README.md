@@ -1,6 +1,6 @@
 # Olyder
 
-**An agent validation skill and CLI for AI-generated code.**
+**Coding agents build. Olyder verifies.**
 
 Give the skill to your coding agent. It drafts the acceptance checks from
 your task, you approve them once, and Olyder runs them deterministically —
@@ -116,8 +116,10 @@ To keep both reports, give each run a separate output directory, such as
 
 The report directory also contains `report.md` for reviews and `report.json`
 for tools.
-Reports from this checkout put check outcomes and unresolved mandatory
-requirements near the top. Execution coverage is the share of declared checks
+Reports put check outcomes and unresolved mandatory requirements near the top.
+The CLI exits with code `0` for passed verification, `1` for failed or blocked
+verification, and `2` for usage or configuration errors. Read the JSON
+status and check evidence to distinguish failed checks from blocked checks. Execution coverage is the share of declared checks
 reported as passed or failed. A command may exit before its assertions run.
 
 ### Use a test you already run
