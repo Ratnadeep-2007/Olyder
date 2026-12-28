@@ -108,8 +108,9 @@ def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool 
                 raise ExecutionError("Unknown execution isolation mode")
             outcome = managed_run(command, cwd=root, stdout=captured, timeout=timeout)
             length = captured.tell()
-            captured.seek(max(0, length - 3000))
-            output = captured.read()
+            offset = max(0, length - 3000)
+            captured.seek(offset)
+            output = redact(captured.read(), truncated_start=offset > 0)
             if "contains" in check:
                 captured.seek(0)
                 target = check["contains"]
@@ -121,7 +122,6 @@ def _run_command(check: dict, root: Path, options: _CheckOptions) -> tuple[bool 
                         break
                     matched = target in previous + chunk
                     previous = chunk[-max(0, len(target) - 1):] if len(target) > 1 else ""
-        output = redact(output)
         if outcome.timed_out:
             return False, f"Timed out: command process tree terminated after {timeout:.2f}s", outcome.returncode
         if sandbox == "docker" and outcome.returncode in (125, 126, 127):

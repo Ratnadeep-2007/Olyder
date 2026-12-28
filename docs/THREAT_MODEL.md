@@ -1,4 +1,4 @@
-# Current threat model ? universal SDK development branch
+# Olyder threat model
 
 ## Assets and boundaries
 
@@ -15,6 +15,21 @@ The Docker builder receives only a writable detached implementation directory. I
 - Time/iteration/progress limits, per-check movement and regressions, process-tree cleanup on cancellation/timeouts, final output-size checks, bounded live event metadata and observer error isolation. AI concerns cannot override deterministic failures or missing coverage.
 - Redirect refusal on research/model requests, explicit sources and network grants, source hashes/dates and untrusted excerpts. Retrieval is an observation, not corroboration of truth. No automatic broad crawl or redirect approval occurs.
 - Reports escape HTML and bound/redact evidence; raw agent logs are private temporary files and are not retained by default. Known credential files are excluded from snapshots; traces are opt-in. Local storage is sensitive, with explicit retention/deletion.
+
+## Security review scope
+
+- Workspace path assertions resolve under the workspace. Protected snapshots reject
+  links, reparse points, and special files. File hashes and modes bind acceptance
+  to the exact proposal revision. The verified staging copy gates apply.
+- Command checks receive explicit argv. A shell launched as an argv executable
+  still interprets its own arguments, so review the entire command before granting
+  execution. Host grants allow the OS account's access.
+- Specs and RPC frames use JSON with bounds and expected types. Local run state
+  is sensitive. A task session binds to its assigned proposal. Controller actions
+  need the controller key. These boundaries do not make same-user storage tamper-proof.
+- Structured credentials and key blocks are redacted in reports and diagnostics.
+  Pattern-based redaction cannot recognize arbitrary secrets without context.
+  Keep credentials out of checks, prompts, and output, and review reports before sharing.
 
 ## Remaining risks and confidence limits
 
