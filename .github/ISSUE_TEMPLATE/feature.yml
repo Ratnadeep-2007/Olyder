@@ -1,0 +1,23 @@
+name: Propose an improvement
+description: Describe a change to the verification workflow or integrations
+title: "[Proposal] "
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: User need
+      description: Describe the workflow, what is missing, and who would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Acceptance evidence
+      description: List the behavior a reviewer can verify and the expected outcomes. Use example data.
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility
+      description: Mention affected platforms, dependencies, or existing contracts.
