@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
@@ -28,6 +29,34 @@ class Spec:
         return self.raw["goal"]
 
 
+def _unique_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise ConfigError("Duplicate JSON field in specification")
+        fields[key] = value
+    return fields
+
+
+def _valid_url(value, schemes):
+    if not isinstance(value, str) or any(character.isspace() or ord(character) < 32 for character in value):
+        return False
+    try:
+        parsed = urlparse(value)
+        port = parsed.port
+        return (parsed.scheme in schemes and bool(parsed.hostname)
+                and parsed.username is None and parsed.password is None
+                and (port is None or port > 0))
+    except ValueError:
+        return False
+
+
+def _valid_argv(value):
+    return (isinstance(value, list) and bool(value)
+            and all(isinstance(arg, str) and arg and "\0" not in arg for arg in value)
+            and bool(value[0].strip()))
+
+
 def load_spec(path: str | Path) -> Spec:
     file = Path(path).expanduser().resolve(strict=True)
     if not file.is_file():
@@ -36,7 +65,7 @@ def load_spec(path: str | Path) -> Spec:
     if len(content) > 256_000:
         raise ConfigError("Specification too large (256 KB maximum)")
     try:
-        obj = json.loads(content)
+        obj = json.loads(content, object_pairs_hook=_unique_fields)
     except (ValueError, UnicodeError) as exc:
         raise ConfigError(f"Invalid JSON: {exc}") from exc
     if not isinstance(obj, dict) or not isinstance(obj.get("goal"), str) or not obj["goal"].strip():
@@ -58,10 +87,10 @@ def load_spec(path: str | Path) -> Spec:
             raise ConfigError(f"Check {c['id']}: type must be file, command, http or browser")
         if kind == "command":
             argv = c.get("argv")
-            if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+            if not _valid_argv(argv):
                 raise ConfigError(f"Check {c['id']}: argv must be a nonempty string list")
         if kind == "file":
-            if not isinstance(c.get("path"), str) or not c["path"].strip():
+            if not isinstance(c.get("path"), str) or not c["path"].strip() or "\0" in c["path"]:
                 raise ConfigError(f"Check {c['id']}: nonempty file path required")
             if "exists" in c and type(c["exists"]) is not bool:
                 raise ConfigError(f"Check {c['id']}: exists must be boolean")
@@ -74,9 +103,7 @@ def load_spec(path: str | Path) -> Spec:
         if kind == "command" and "exit_code" in c and (type(c["exit_code"]) is not int or not 0 <= c["exit_code"] <= 255):
             raise ConfigError(f"Check {c['id']}: exit_code must be an integer from 0 to 255")
         if kind in ("http", "browser"):
-            u = c.get("url")
-            parsed = urlparse(u) if isinstance(u, str) else None
-            if not parsed or parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+            if not _valid_url(c.get("url"), ("http", "https")):
                 raise ConfigError(f"Check {c['id']}: valid http(s) URL without embedded credentials required")
         if kind == "http" and "status" in c and (type(c["status"]) is not int or not 100 <= c["status"] <= 599):
             raise ConfigError(f"Check {c['id']}: status must be an HTTP status code")
@@ -90,7 +117,7 @@ def load_spec(path: str | Path) -> Spec:
                 "navigate": ("url",),
             }
             for step in steps:
-                if not isinstance(step, dict) or step.get("action") not in required:
+                if not isinstance(step, dict) or not isinstance(step.get("action"), str) or step["action"] not in required:
                     raise ConfigError(f"Check {c['id']}: invalid browser step")
                 if any(not isinstance(step.get(field), str) or not step[field] for field in required[step["action"]] if field != "value"):
                     raise ConfigError(f"Check {c['id']}: missing/invalid browser step value")
@@ -101,24 +128,26 @@ def load_spec(path: str | Path) -> Spec:
                     if len(pattern) > 300:
                         raise ConfigError(f"Check {c['id']}: URL regex too long")
                     try:
-                        __import__("re").compile(pattern)
-                    except __import__("re").error as exc:
+                        re.compile(pattern)
+                    except re.error as exc:
                         raise ConfigError(f"Check {c['id']}: invalid URL regex") from exc
                 if step["action"] == "navigate":
-                    target = urlparse(step["url"])
-                    if target.scheme not in ("http", "https") or not target.hostname or target.username or target.password:
+                    if not _valid_url(step["url"], ("http", "https")):
                         raise ConfigError(f"Check {c['id']}: invalid browser navigation URL")
     sources = obj.get("sources", [])
     if not isinstance(sources, list) or len(sources) > 12 or not all(
-        isinstance(s, str) and urlparse(s).scheme == "https" and urlparse(s).hostname
-        and not urlparse(s).username and not urlparse(s).password for s in sources
+        _valid_url(source, ("https",)) for source in sources
     ):
         raise ConfigError("sources must be at most 12 HTTPS URLs without embedded credentials")
     builder = obj.get("builder", {})
     if not isinstance(builder, dict):
         raise ConfigError("builder must be an object")
-    if "argv" in builder and (not isinstance(builder["argv"], list) or not builder["argv"] or not all(isinstance(s, str) and bool(s) for s in builder["argv"])):
+    if "argv" in builder and not _valid_argv(builder["argv"]):
         raise ConfigError("builder.argv must be a nonempty string list")
+    if "model" in builder and (not isinstance(builder["model"], str) or not builder["model"].strip()):
+        raise ConfigError("builder.model must be a nonempty string")
+    if "incremental" in obj and type(obj["incremental"]) is not bool:
+        raise ConfigError("incremental must be boolean")
     if "provider" in builder:
         from .adapters import get_agent
         try:
@@ -140,6 +169,8 @@ def load_spec(path: str | Path) -> Spec:
     for key in ("max_iterations", "max_tokens", "max_seconds", "max_agent_tokens"):
         if key in limits and (type(limits[key]) is not int or limits[key] <= 0):
             raise ConfigError(f"limits.{key} must be positive integer")
+    if limits.get("max_iterations", 1) > 20:
+        raise ConfigError("limits.max_iterations must be from 1 to 20")
     policy = obj.get("policy", {})
     if not isinstance(policy, dict) or ("mode" in policy and policy["mode"] not in ("economy", "balanced", "thorough")):
         raise ConfigError("policy.mode must be economy, balanced or thorough")

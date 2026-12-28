@@ -46,6 +46,10 @@ def parser() -> argparse.ArgumentParser:
         if command=='resume':
             c.add_argument('--allow-exec',action='store_true')
             c.add_argument('--recover',action='store_true',help='Reverify a checkpointed completed proposal; never replay a builder')
+    approve = sub.add_parser("approve", help="Record an already approved acceptance specification",
+                             epilog='Example: olyder approve --by "QA Operator"')
+    approve.add_argument("--by", required=True, help="Local operator label")
+    approve.add_argument("--spec", default="olyder.json")
     api=sub.add_parser('serve',help='Optional authenticated loopback read API')
     api.add_argument('--workspace',default='.')
     api.add_argument('--port',type=int,default=8765)
@@ -271,6 +275,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command=='doctor':
             from .diagnostics import doctor
             print(_json(doctor(),indent=2));return 0
+        if args.command == "approve":
+            from .approval import record_approval
+
+            print(_json(record_approval(args.spec, args.by), indent=2))
+            return 0
         if args.command=='serve':
             import os
 
