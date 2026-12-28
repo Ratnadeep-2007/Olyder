@@ -15,4 +15,4 @@ Each example verifies the same file-only contract and exits with `0` for passed 
 
 ## Verify on GitHub Actions
 
-The repository CI calls the published-package reusable workflow with this sample?s spec. To try the same pattern in your repository, place this README and `olyder.json` in a sample project and follow the [workflow guide](../../docs/GITHUB_ACTIONS.md#call-the-reusable-workflow). Change `spec-path` to the file you copied. A spec at repository root can use the default.
+The repository CI calls the published-package reusable workflow with this sample's spec. To try the same pattern in your repository, place this README and `olyder.json` in a sample project and follow the [workflow guide](../../docs/GITHUB_ACTIONS.md#call-the-reusable-workflow). Change `spec-path` to the file you copied. A spec at repository root can use the default.
