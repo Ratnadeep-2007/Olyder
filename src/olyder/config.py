@@ -144,8 +144,10 @@ def load_spec(path: str | Path) -> Spec:
         raise ConfigError("builder must be an object")
     if "argv" in builder and not _valid_argv(builder["argv"]):
         raise ConfigError("builder.argv must be a nonempty string list")
-    if "model" in builder and (not isinstance(builder["model"], str) or not builder["model"].strip()):
-        raise ConfigError("builder.model must be a nonempty string")
+    model = builder.get("model")
+    if "model" in builder and (not isinstance(model, str) or not model.strip()
+                               or len(model) > 512 or "\0" in model):
+        raise ConfigError("builder.model must be a nonempty string of up to 512 characters without NUL")
     if "incremental" in obj and type(obj["incremental"]) is not bool:
         raise ConfigError("incremental must be boolean")
     if "provider" in builder:

@@ -31,6 +31,8 @@ def write_spec(root, **changes):
     ({"sources": ["https://[invalid"]}, "sources"),
     ({"builder": {"argv": ["python", "\0"]}}, "builder.argv"),
     ({"builder": {"model": {}}}, "builder.model"),
+    ({"builder": {"model": "model\0name"}}, "builder.model"),
+    ({"builder": {"model": "x" * 513}}, "builder.model"),
     ({"incremental": "true"}, "incremental"),
     ({"limits": {"max_iterations": 21}}, "max_iterations"),
 ])
@@ -61,6 +63,11 @@ def test_approval_is_a_durable_receipt_and_has_no_execution_grant(tmp_path, caps
     assert receipt["check_ids"] == ["reviewed-command"]
     assert main(["report", receipt["run_id"], "--workspace", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out) == receipt
+    assert main(["resume", receipt["run_id"], "--workspace", str(tmp_path)]) == 1
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "blocked"
+    assert refusal["stop_reason"] == "approval_receipt"
+    assert "olyder report" in refusal["verifier_note"]
     assert run(path)["status"] == "blocked"
     assert not marker.exists()
 

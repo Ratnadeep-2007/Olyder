@@ -1,6 +1,6 @@
 # Security audit and local approvals
 
-Use `python -m olyder approve --by "QA Operator" --spec olyder.json` after reviewing the acceptance checks with the operator. The receipt records the supplied operator label, timestamp in Unix seconds, SHA-256 of the exact spec bytes, and accepted check IDs in local run storage. Retrieve it with `python -m olyder report RUN_ID`. The command executes no checks and grants no subprocess, network, or builder privileges. Changes to an approved contract require renewed approval. The label is self-asserted and local operators can edit the store.
+Use `python -m olyder approve --by "QA Operator" --spec olyder.json` after reviewing the acceptance checks with the operator. The receipt records the supplied operator label, timestamp in Unix seconds, SHA-256 of the exact spec bytes, and accepted check IDs in local run storage. Retrieve it with `python -m olyder report RUN_ID`. The command executes no checks and grants no subprocess, network, or builder privileges. Changes to an approved contract require renewed approval. The label is self-asserted and local operators can edit the store. The receipt has no proposal to resume. Olyder's completed-run pruning keeps these receipts. Apply your organization's retention policy to approval records.
 
 ## Audit evidence
 
