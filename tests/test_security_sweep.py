@@ -54,6 +54,20 @@ def test_report_hides_quoted_credentials_and_private_key_blocks(tmp_path):
         assert "[REDACTED]" in report
 
 
+def test_clipped_private_key_is_redacted_from_command_evidence(tmp_path):
+    sample = ("-----BEGIN PRIVATE KEY-----\n" + "synthetic-only-key-material\n" * 200
+              + "-----END PRIVATE KEY-----\ncheck completed")
+    result = run(write_spec(tmp_path, {"id": "privacy", "type": "command",
+                                      "argv": [sys.executable, "-c", "import sys; print(sys.argv[1])", sample]}),
+                 permissions=Permissions(allow_exec=True))
+    assert result["status"] == "passed"
+    for path in result["paths"].values():
+        with open(path, encoding="utf-8") as source:
+            evidence = source.read()
+        assert "synthetic-only-key-material" not in evidence
+        assert "check completed" in evidence
+
+
 def test_cli_diagnostics_redact_credential_values(tmp_path, capsys):
     spec = write_spec(tmp_path, {"id": "password='synthetic diagnostic credential'",
                                  "type": "invalid-check"})

@@ -27,7 +27,8 @@ _JSON_CREDENTIAL = re.compile(
 _QUOTED_CREDENTIAL = re.compile(
     rf"""(?i)(\b(?:{_CREDENTIAL_NAMES})\s*[:=]\s*)(?:"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*')"""
 )
-_PRIVATE_KEY = re.compile(r"(?s)-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----.*?-----END \1-----")
+_PRIVATE_KEY = re.compile(r"(?s)-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----.*?(?:-----END \1-----|\Z)")
+_PRIVATE_KEY_END = re.compile(r"-----END [A-Z0-9 ]*PRIVATE KEY-----")
 
 _PATTERNS = (
     re.compile(r"(?i)(\bauthorization\s*:\s*(?:bearer|basic)\s+)[^\s\"']+"),
@@ -37,8 +38,11 @@ _PATTERNS = (
 )
 
 
-def redact(text: str) -> str:
+def redact(text: str, *, truncated_start: bool = False) -> str:
     output = _PRIVATE_KEY.sub("[REDACTED]", text)
+    if truncated_start and (end := _PRIVATE_KEY_END.search(output)):
+        # A closing delimiter can survive after clipping removed the opening one.
+        output = "[REDACTED]" + output[end.end():]
     output = _JSON_CREDENTIAL.sub(r'\1"[REDACTED]"', output)
     output = _QUOTED_CREDENTIAL.sub(r"\1[REDACTED]", output)
     for rule in _PATTERNS:
