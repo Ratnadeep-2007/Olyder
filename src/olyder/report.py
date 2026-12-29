@@ -48,7 +48,7 @@ class ReportDeadlineExceeded(TimeoutError):
 
 
 def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | None = None,
-                deadline: float | None = None) -> dict[str, str]:
+                deadline: float | None = None, discard_exports: tuple[str, ...] = ()) -> dict[str, str]:
     report=_safe_values(report)
     output_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     json_path, md_path, html_path = (output_dir / n for n in ("report.json", "report.md", "report.html"))
@@ -122,6 +122,9 @@ def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | No
 <h2>Detailed metrics</h2>{metrics_note}<pre>{metrics_text}</pre>
 <h2>Independent verifier</h2><p>{e(report.get('verifier_note',''))}</p><h2>Source evidence</h2><ul>{source_rows}</ul><h2>Coding-agent usage (post-hoc, not a provider quota)</h2><pre>{e(json.dumps(report.get("agent_usage", {}), indent=2))}</pre><h2>Execution isolation</h2><pre>{e(json.dumps(report.get("execution_isolation", {}), indent=2))}</pre><h2>Acceptance and policy evidence</h2><pre>{e(json.dumps(metadata, indent=2))}</pre><h2>Scope</h2><p>Only defined acceptance checks are covered. This report does not establish production security or full real-world correctness.</p></body></html>'''
     exports = exported or {}
+    for name in (*exports, *discard_exports):
+        if not name.replace("-", "_").isidentifier():
+            raise ValueError("Invalid exporter name")
     export_paths = {name: output_dir / (name + ".txt") for name in exports}
     payloads = {
         **{path: redact(exports[name]) for name, path in export_paths.items()},
@@ -139,13 +142,25 @@ def save_report(report: dict, output_dir: Path, *, exported: dict[str, str] | No
             (staging / destination.name).write_text(payload, encoding="utf-8")
             if destination.exists() or destination.is_symlink():
                 shutil.copy2(destination, previous / destination.name, follow_symlinks=False)
-        if deadline is not None and time.monotonic() >= deadline:
-            raise ReportDeadlineExceeded("Report staging exceeded the verification deadline")
+
+        def check_deadline():
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ReportDeadlineExceeded("Report publication exceeded the verification deadline")
+
         published = []
         try:
+            # Retire stale exports with the same rollback protection as replacements.
+            for name in discard_exports:
+                destination = output_dir / (name + ".txt")
+                if destination.is_file() or destination.is_symlink():
+                    destination.replace(previous / destination.name)
+                    published.append(destination)
             for destination in payloads:
+                check_deadline()
                 (staging / destination.name).replace(destination)
                 published.append(destination)
+            # The final JSON replacement can itself cross the deadline.
+            check_deadline()
         except OSError:
             for destination in reversed(published):
                 backup = previous / destination.name

@@ -492,7 +492,8 @@ def run(spec_path='olyder.json', *, permissions=None, backend='host', agent=None
                                           deadline=deadline if result['status'] == 'passed' else None)
         except ReportDeadlineExceeded:
             result.update(status='blocked',stop_reason='deadline_exhausted_during_artifacts')
-            result['paths'] = save_report(result, report_output, exported=exported)
+            # Exporters saw the provisional PASS. Do not publish it or replay callbacks.
+            result['paths'] = save_report(result, report_output, discard_exports=tuple(exported))
         result['artifact_status']='complete'
     except Exception as exc:  # noqa: BLE001 -- terminal execution evidence must survive exporter/IO failures
         result.update(artifact_status='failed',artifact_error=type(exc).__name__,
