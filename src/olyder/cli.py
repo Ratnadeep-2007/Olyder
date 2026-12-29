@@ -18,11 +18,17 @@ def _json(value, *args, **kwargs):
     return json.dumps(redact_values(value), *args, **kwargs)
 
 
+def _print_event(event):
+    fields = ("schema_version", "type", "run_id", "timestamp", "pid", "returncode", "event_type", "status")
+    print(_json({key: event[key] for key in fields if key in event}), file=sys.stderr, flush=True)
+
+
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="olyder", description="Independent verification and bounded AI repair loops")
     p.add_argument("--version", action="version", version=f"Olyder {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
-    sub.add_parser('doctor',help='Read-only setup and capability diagnostics')
+    diagnostics = sub.add_parser("doctor", help="Read-only setup and capability diagnostics")
+    diagnostics.add_argument("--workspace", default=".", help="Project directory to diagnose")
     demo = sub.add_parser("demo", help="Run a built-in offline verification example")
     demo.add_argument("--fail", action="store_true", help="Show an intentionally failing example")
     demo.add_argument("--output", type=Path, help="Write reports to this directory")
@@ -71,6 +77,8 @@ def parser() -> argparse.ArgumentParser:
                            help="Docker isolates builder/check commands; host is NOT a sandbox")
             s.add_argument("--docker-image", default="python:3.13-slim",
                            help="Reviewed image with needed tools, used only with --sandbox docker")
+            s.add_argument("--events", action="store_true",
+                           help="Write metadata-only lifecycle JSON lines to stderr")
             s.add_argument("--trace-browser", action="store_true",
                            help="Opt-in: save browser failure traces (can contain sensitive data)")
         if name == "run":
@@ -270,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             print(_json(result['summary'],indent=2));return 0
         if args.command=='doctor':
             from .diagnostics import doctor
-            print(_json(doctor(),indent=2));return 0
+            print(_json(doctor(args.workspace),indent=2));return 0
         if args.command=='serve':
             import os
 
@@ -379,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
             from .sdk import Permissions, run
             result = run(spec.path, permissions=Permissions(allow_exec=args.allow_exec,
                 allow_network=args.allow_network), use_ai=args.ai,backend=args.sandbox,
-                docker_image=args.docker_image,output=Path(args.output),
+                docker_image=args.docker_image,output=Path(args.output),sink=_print_event if args.events else None,
                 trace_dir=Path(args.output)/'browser-traces' if args.trace_browser else None)
         else:
             if args.max_iterations is not None and not 1 <= args.max_iterations <= 20:
@@ -397,7 +405,7 @@ def main(argv: list[str] | None = None) -> int:
                     unsafe_host=args.unsafe_host), use_ai=args.ai, output=Path(args.output),
                 max_iterations=args.max_iterations, backend=args.sandbox,
                 docker_image=args.docker_image, docker_network=args.docker_network,
-                agent=args.agent,
+                agent=args.agent,sink=_print_event if args.events else None,
                 trace_dir=Path(args.output)/'browser-traces' if args.trace_browser else None)
         print(_json({"status": result["status"], "attempts": result["attempts"], "budget": result["budget"],
             "run_id":result.get('run_id'),'functional_verdict':result.get('functional_verdict'),
