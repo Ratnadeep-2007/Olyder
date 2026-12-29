@@ -140,6 +140,7 @@ The verdict comes from `status`.
 The SDK, CLI report, MCP verifier, and loopback HTTP verification use the same
 row format. Check details are human-readable and may be redacted or shortened.
 A partial run cannot pass, and an unselected check provides no new observation.
+See [compatibility and migration](COMPATIBILITY.md) for older specs, reports, and skills.
 
 ## Portable workspaces
 

@@ -10,7 +10,7 @@ from .config import ConfigError
 def validate_requirements(raw: dict, check_ids: set[str]) -> None:
     version = raw.get('schema_version', 1)
     if type(version) is not int or version not in (1, 2):
-        raise ConfigError('Unsupported schema_version; supported: 1, 2')
+        raise ConfigError('Unsupported schema_version. Olyder accepts versions 1 and 2. Use a compatible verifier or migrate and approve a copy.')
     if 'requirements' not in raw:
         return
     requirements = raw['requirements']
