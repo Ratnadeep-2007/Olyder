@@ -554,8 +554,13 @@ def resume(run_id, workspace='.', *, permissions=None, output=None, recover=Fals
     resumed_started=time.monotonic()
     store=RunStore(Path(workspace).resolve()/'.olyder'/'runs')
     state=store.read(run_id)
-    if state.get('phase') not in ('completed',) and not (
-            recover and state.get('phase') in ('builder_completed','verified','verifying')):
+    phase=state.get('phase')
+    if phase=='contract_approved':
+        return {'run_id':run_id,'status':'blocked','stop_reason':'approval_receipt',
+                'verifier_note':'This ID records approval only. Use olyder report to read the receipt.',
+                'replayed_builder':False}
+    if phase!='completed' and not (
+            recover and phase in ('builder_completed','verified','verifying')):
         return {'run_id':run_id,'status':'blocked','stop_reason':'uncertain_inflight_execution',
                 'accounting':state.get('accounting'), 'replayed_builder':False}
     contract=store.path(run_id)/'contract.json'

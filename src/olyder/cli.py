@@ -62,6 +62,10 @@ def parser() -> argparse.ArgumentParser:
     profile_plan.add_argument("--spec", default="olyder.json")
     profile_plan.add_argument("--changed-path", action="append", default=[], help="Explicit normalized repository-relative changed path; repeatable")
     profile_plan.add_argument("--failed-check", action="append", default=[], help="Previously failed check ID; repeatable")
+    approve = sub.add_parser("approve", help="Record an already approved acceptance specification",
+                             epilog='Example: olyder approve --by "QA Operator"')
+    approve.add_argument("--by", required=True, help="Local operator label")
+    approve.add_argument("--spec", default="olyder.json")
     for name in ("plan", "idea", "verify", "run"):
         s = sub.add_parser(name)
         s.add_argument("--spec", default="olyder.json")
@@ -340,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
                 scope = "every project (global)" if args.global_scope else "this project"
                 print(f"Ready for {target} in {scope}. Restart or reload your editor's skills.")
                 print("No AI model was called; no project code or acceptance checks were executed.")
+            return 0
+        if args.command == "approve":
+            from .approval import record_approval
+
+            print(_json(record_approval(args.spec, args.by), indent=2))
             return 0
         if args.command == "init":
             file = Path(args.directory).expanduser().resolve() / "olyder.json"
