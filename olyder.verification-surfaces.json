@@ -1,0 +1,46 @@
+{
+  "goal": "Verify repair and AI review evidence with local fixtures and report unavailable Docker validation explicitly",
+  "checks": [
+    {
+      "id": "full-suite",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs"
+      ],
+      "timeout": 300
+    },
+    {
+      "id": "repair-and-review",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/test_sdk.py",
+        "-k",
+        "bounded_structured_feedback or fake_critic or does_not_fall_back_to_host"
+      ],
+      "timeout": 90
+    },
+    {
+      "id": "docker-limitations",
+      "type": "file",
+      "path": "docs/KNOWN_LIMITATIONS.md",
+      "contains": "live Docker behavior is unverified in that environment"
+    }
+  ],
+  "limits": {
+    "max_iterations": 1,
+    "max_tokens": 4000,
+    "max_seconds": 960
+  }
+}

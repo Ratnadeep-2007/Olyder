@@ -3,15 +3,26 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 
 import pytest
 
 from olyder.checks import run_checks
 
-pytestmark = pytest.mark.skipif(
-    os.getenv("OLYDER_LIVE_DOCKER") != "1" or shutil.which("docker") is None,
-    reason="Real Docker runtime smoke requires OLYDER_LIVE_DOCKER=1 and Docker",
-)
+@pytest.fixture(scope="module", autouse=True)
+def require_docker_daemon():
+    if os.getenv("OLYDER_LIVE_DOCKER") != "1":
+        pytest.skip("Set OLYDER_LIVE_DOCKER=1 to run the live Docker checks")
+    docker = shutil.which("docker")
+    if docker is None:
+        pytest.skip("Live Docker checks are unverified: Docker CLI unavailable")
+    try:
+        info = subprocess.run([docker, "info", "--format", "{{.ServerVersion}}"],
+                              capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        pytest.skip("Live Docker checks are unverified: Docker daemon probe failed")
+    if info.returncode != 0 or not info.stdout.strip():
+        pytest.skip("Live Docker checks are unverified: Docker daemon unavailable")
 
 
 def test_readonly_workspace_prevents_test_mutation(tmp_path):
