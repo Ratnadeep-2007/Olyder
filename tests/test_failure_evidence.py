@@ -5,6 +5,8 @@ import sys
 import time
 from types import SimpleNamespace
 
+import pytest
+
 from olyder.cli import main
 from olyder.plugins import register_exporter
 from olyder.sdk import Permissions, run
@@ -115,3 +117,61 @@ def test_failed_publication_restores_preceding_formats(tmp_path, monkeypatch):
     assert result["paths"] == {}
     for path, evidence in previous.items():
         assert Path(path).read_bytes() == evidence
+
+
+@pytest.mark.parametrize("filename", ["report.md", "report.html", "report.json"])
+def test_deadline_during_publication(tmp_path, monkeypatch, filename):
+    spec = spec_for(tmp_path)
+    replace = Path.replace
+    expired = False
+    clock = SimpleNamespace(monotonic=lambda: float("inf") if expired else time.monotonic())
+    monkeypatch.setattr("olyder.report.time", clock)
+    output = tmp_path / ".olyder"
+
+    def expire_after_replace(source, destination):
+        nonlocal expired
+        result = replace(source, destination)
+        if destination == output / filename:
+            expired = True
+        return result
+
+    write_text = Path.write_text
+
+    def check_rollback(path, data, *args, **kwargs):
+        if expired and path.name == "report.md":
+            assert not any(output.glob("report.*"))
+        return write_text(path, data, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", check_rollback)
+    monkeypatch.setattr(Path, "replace", expire_after_replace)
+    result = run(spec)
+    assert expired
+    assert result["status"] == "blocked"
+    assert result["stop_reason"] == "deadline_exhausted_during_artifacts"
+    stored = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert stored["status"] == "blocked"
+    assert stored["run_id"] == result["run_id"]
+    assert "**Status:** blocked" in (output / "report.md").read_text(encoding="utf-8")
+    assert "Status: <strong>blocked" in (output / "report.html").read_text(encoding="utf-8")
+
+
+def test_deadline_discards_exports(tmp_path, monkeypatch):
+    spec = spec_for(tmp_path)
+    prepared = []
+
+    def render(report):
+        prepared.append(report["status"])
+        return report["status"]
+
+    name = "deadline-verdict"
+    register_exporter(name, render, trusted=True)
+    first = run(spec, exporters=(name,))
+    export_path = Path(first["paths"][name])
+    assert export_path.read_text(encoding="utf-8") == "passed"
+    monkeypatch.setattr("olyder.report.time", SimpleNamespace(monotonic=lambda: float("inf")))
+    result = run(spec, exporters=(name,))
+    assert prepared == ["passed", "passed"]
+    assert result["status"] == "blocked"
+    assert result["stop_reason"] == "deadline_exhausted_during_artifacts"
+    assert name not in result["paths"]
+    assert not export_path.exists()

@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "goal": "Prevent false PASS reports and exports when publication exceeds the deadline",
+  "requirements": [
+    {
+      "id": "deadline-during-publication",
+      "text": "Deadline expiry during publication cannot persist PASS",
+      "acceptance_check_ids": [
+        "deadline-during-publication"
+      ]
+    },
+    {
+      "id": "deadline-export-agreement",
+      "text": "A blocked run cannot expose a PASS export",
+      "acceptance_check_ids": [
+        "deadline-export-agreement"
+      ]
+    },
+    {
+      "id": "full-suite",
+      "text": "All existing tests pass",
+      "acceptance_check_ids": [
+        "full-suite"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "deadline-during-publication",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/test_failure_evidence.py::test_deadline_during_publication"
+      ],
+      "timeout": 30
+    },
+    {
+      "id": "deadline-export-agreement",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "tests/test_failure_evidence.py::test_deadline_discards_exports"
+      ],
+      "timeout": 30
+    },
+    {
+      "id": "full-suite",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs",
+        "--tb=short"
+      ],
+      "timeout": 300
+    }
+  ],
+  "limits": {
+    "max_iterations": 1,
+    "max_tokens": 4000,
+    "max_seconds": 900
+  }
+}
