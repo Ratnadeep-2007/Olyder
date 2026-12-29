@@ -1,0 +1,11 @@
+{
+  "goal": "Readers can run the local integration examples.",
+  "checks": [
+    {
+      "id": "instructions",
+      "type": "file",
+      "path": "README.md",
+      "contains": "## Run the integrations"
+    }
+  ]
+}
