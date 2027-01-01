@@ -1,0 +1,36 @@
+{
+  "goal": "Verify the external ACP v1 adapter and protected builder integration",
+  "checks": [
+    {
+      "id": "full-suite",
+      "type": "command",
+      "argv": [
+        "python",
+        "-m",
+        "pytest",
+        "-p",
+        "no:cacheprovider",
+        "-q",
+        "-rs"
+      ],
+      "timeout": 300
+    },
+    {
+      "id": "external-client",
+      "type": "file",
+      "path": "src/olyder/acp_external.py",
+      "contains": "class ACPProcessAgent"
+    },
+    {
+      "id": "permission-guide",
+      "type": "file",
+      "path": "docs/ACP_EXTERNAL_ADAPTER.md",
+      "contains": "--grant-plugin"
+    }
+  ],
+  "limits": {
+    "max_iterations": 1,
+    "max_tokens": 4000,
+    "max_seconds": 960
+  }
+}

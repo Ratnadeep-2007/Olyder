@@ -4,6 +4,10 @@ This integration is **optional, read-only, and not an autonomous coding agent**.
 It lets an ACP-compatible editor call Olyder's deterministic project planning,
 file-check verification, diagnostics and help through official ACP stdio framing.
 
+To use an ACP agent as a builder, see the [external ACP adapter](ACP_EXTERNAL_ADAPTER.md).
+It requires a named plugin grant and explicit builder execution permissions.
+Olyder runs acceptance checks in a separate harness before applying a proposal.
+
 ## Install and launch
 
 ```bash

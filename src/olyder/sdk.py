@@ -163,7 +163,8 @@ def _execute(adapter, backend, workspace, prompt, timeout):
         finally:
             if control:
                 control.poll_output=previous_poll
-    usage.update(origin='agent_jsonl', elapsed_seconds=outcome.elapsed_seconds)
+    usage.setdefault('origin', 'agent_jsonl')
+    usage['elapsed_seconds'] = outcome.elapsed_seconds
     if outcome.timed_out:
         return usage, 'builder_timeout'
     if outcome.returncode != 0 or usage.get('status') == 'failed':
