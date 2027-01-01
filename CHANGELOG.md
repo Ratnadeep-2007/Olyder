@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+## 0.6.0 - 2027-01-01
+
+- Fixed a false PASS risk. Late report writes are rolled back and stale PASS exports are thrown away. (#50)
+- Added security criteria to the skill approval step, so security checks are drafted before code is approved. (#33)
+- Protected credentials in verification evidence and diagnostics. (#37)
+- Made workspaces portable and rejected editor junctions that could point outside the workspace. (#38)
+- Bounded workspace hashing and measured large verification runs. (#39)
+- Kept verification evidence consistent when storage fails. (#40)
+- Documented and tested legacy spec, report, and skill compatibility. (#41)
+- Proved SDK, MCP, ACP, and reusable workflow integrations. (#42)
+- Made wheel contents reproducible and pinned CI actions. (#43)
+- Added correlated lifecycle events and clearer setup diagnostics. (#44)
+- Defined and verified the enterprise readiness gate. (#45)
+- Validated security boundaries and recorded local approvals. (#46)
+- Added a code quality gate and made HTML reports readable offline. (#47)
+- Proved fresh wheel onboarding and documented every command. (#48)
+- Documented maintainer review and repository governance. (#49)
+- Hardened Docker and repair checks. Launch errors are blocked, timeout exit codes are kept, and repair evidence, fake AI review, and Docker availability are verified. (#34, #35)
+- Aligned guides and examples with observed verification. (#36)
 - Documented environment-resolved executables in acceptance commands.
 - Added the EGM bridge guide for plan review followed by Olyder verification.
 - Added a runnable local version of the GitHub Actions starter and checked
