@@ -149,7 +149,7 @@ jobs:
       - name: Validate distribution metadata and files
         run: python scripts/verify_distribution.py
       - name: Validate long description
-        run: python -m twine check --strict dist/olyder-0.5.3.tar.gz dist/olyder-0.5.3-py3-none-any.whl
+        run: python -m twine check --strict dist/olyder-0.6.0.tar.gz dist/olyder-0.6.0-py3-none-any.whl
       - name: Install wheel in fresh environment and smoke it
         shell: bash
         run: |
@@ -159,13 +159,13 @@ jobs:
           else
             PY=".wheel-smoke/bin/python"
           fi
-          "$PY" -m pip install --no-index --find-links dist "olyder==0.5.3"
+          "$PY" -m pip install --no-index --find-links dist "olyder==0.6.0"
           "$PY" scripts/smoke_installed.py
       - name: Upload candidate archives for human review
         if: matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: olyder-0.5.3-build-candidate
+          name: olyder-0.6.0-build-candidate
           path: dist/*
           if-no-files-found: error
           retention-days: 7
